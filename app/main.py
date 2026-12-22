@@ -1,0 +1,345 @@
+"""HTTP layer: test hooks, customer chat, ops console and the TMS webhook."""
+import hashlib
+import hmac
+import logging
+import re
+import secrets
+import statistics
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import anyio.to_thread
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import clock, demo, llm
+from .agent import RESCUES, Agent
+from .brands import all_brands
+from .config import settings
+from .db import DB
+from .masking import mask_phone, setup_logging
+from .nlu import VALID_PIN
+from .service import Service
+from .tms import TMSError, TMSRejected
+from .worker import Worker
+
+log = logging.getLogger("web")
+STATIC = Path(__file__).parent / "static"
+RESCUED = ("reattempt", "address_update", "prepaid")
+
+
+class EvalStart(BaseModel):
+    awb: str
+    tms_api_key: str
+
+
+class Text(BaseModel):
+    text: str = Field(max_length=2000)
+
+
+class Action(BaseModel):
+    action: str
+    payload: dict = {}
+
+
+class Login(BaseModel):
+    password: str
+
+
+def create_app(service: Service | None = None, background: bool = True) -> FastAPI:
+    setup_logging()
+    service = service or Service(DB(settings.database_url))
+    agent = Agent(service)
+    worker = Worker(agent)
+    secret = (settings.session_secret or secrets.token_hex(16)).encode()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        # A turn can wait on the TMS rate limit, so allow many to wait at the same time.
+        anyio.to_thread.current_default_thread_limiter().total_tokens = 100
+        if background:
+            worker.run_in_background()
+        yield
+        worker.stop.set()
+
+    app = FastAPI(title="Dellivery NDR rescue", lifespan=lifespan, docs_url="/api/docs", redoc_url=None)
+    app.state.service, app.state.agent, app.state.worker = service, agent, worker
+
+    # ---------------------------------------------------------------- pages
+
+    @app.get("/healthz")
+    def health():
+        service.db.one("SELECT 1 AS ok")
+        return {"ok": True, "eval_hooks": settings.eval_hooks, "model": settings.llm_provider if llm.enabled() else "none",
+                "poll": worker.status}
+
+    @app.get("/")
+    def console_page():
+        return FileResponse(STATIC / "console.html", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/chat/{token}")
+    def chat_page(token: str):
+        return FileResponse(STATIC / "chat.html", headers={"Cache-Control": "no-cache"})
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    # ---------------------------------------------------------------- test hooks
+
+    def hooks_on():
+        if not settings.eval_hooks:
+            raise HTTPException(404, "Test hooks are off. Set EVAL_HOOKS_ENABLED=true.")
+
+    def as_messages(texts: list[str]) -> list[dict]:
+        return [{"text": x} for x in texts]
+
+    @app.post("/api/eval/conversations", dependencies=[Depends(hooks_on)])
+    def eval_start(body: EvalStart):
+        tenant = service.tenant(body.tms_api_key, "eval")
+        try:
+            ndr = service.client(tenant["id"]).find_ndr(body.awb)
+        except TMSRejected as exc:
+            raise HTTPException(401 if exc.status in (401, 403) else 404 if exc.status == 404 else 502, exc.message)
+        except TMSError as exc:
+            raise HTTPException(503, f"The TMS did not answer in time: {exc}")
+        if not ndr:
+            raise HTTPException(404, "No NDR for this AWB")
+        conv, texts = agent.start(service.save_ndr(tenant["id"], ndr), "eval")
+        return {"conversation_id": conv["id"], "messages": as_messages(texts)}
+
+    @app.post("/api/eval/conversations/{cid}/messages", dependencies=[Depends(hooks_on)])
+    def eval_message(cid: str, body: Text):
+        if not service.conv(cid):
+            raise HTTPException(404, "No such conversation")
+        return {"messages": as_messages(agent.receive(cid, body.text))}
+
+    # ---------------------------------------------------------------- customer chat
+
+    def by_token(token: str) -> dict:
+        row = service.db.one("SELECT id FROM conversations WHERE token = ?", (token,))
+        if not row:
+            raise HTTPException(404, "This chat link is not valid")
+        return service.conv(row["id"])
+
+    @app.get("/api/chat/{token}")
+    def chat_read(token: str):
+        conv = by_token(token)
+        ship = service.shipment(conv["shipment_id"])
+        return {"brand": ship["brand"], "awb": ship["awb"], "lang": conv["lang"], "closed": conv["status"] == "opted_out",
+                "human": conv["mode"] == "human", "messages": service.messages(conv["id"])}
+
+    @app.post("/api/chat/{token}")
+    def chat_send(token: str, body: Text):
+        conv = by_token(token)
+        if body.text.strip():
+            agent.receive(conv["id"], body.text.strip())
+        return chat_read(token)
+
+    # ---------------------------------------------------------------- webhook
+
+    @app.post("/webhooks/tms")
+    async def webhook(request: Request, token: str = ""):
+        if not settings.webhook_token or not hmac.compare_digest(token, settings.webhook_token):
+            raise HTTPException(403, "Wrong token")
+        # The body is only a hint. The NDR itself is always read back from the TMS.
+        found = re.search(rb'"awb"\s*:\s*"([\w-]{4,40})"', (await request.body())[:20000])
+        tenant = service.main_tenant()
+        if found and tenant:
+            def pull():
+                ndr = service.client(tenant["id"]).find_ndr(found[1].decode(), background=True)
+                if ndr:
+                    service.save_ndr(tenant["id"], ndr)
+                    worker.contact_new(tenant["id"])
+            await anyio.to_thread.run_sync(pull)
+        return {"ok": True}
+
+    # ---------------------------------------------------------------- console
+
+    def cookie_value() -> str:
+        return hmac.new(secret, settings.console_password.encode(), hashlib.sha256).hexdigest()
+
+    def signed_in(request: Request):
+        if settings.console_password and not hmac.compare_digest(request.cookies.get("ndr_ops", ""), cookie_value()):
+            raise HTTPException(401, "Sign in first")
+
+    ops = [Depends(signed_in)]
+
+    @app.post("/api/console/login")
+    def login(body: Login, response: Response):
+        if settings.console_password and not hmac.compare_digest(body.password.encode(), settings.console_password.encode()):
+            raise HTTPException(401, "Wrong password")
+        response.set_cookie("ndr_ops", cookie_value(), httponly=True, samesite="lax", max_age=7 * 86400,
+                            secure=settings.public_url.startswith("https"))
+        return {"ok": True}
+
+    def source_filter(source: str) -> tuple[str, tuple]:
+        return ("c.source = ?", (source,)) if source in ("live", "eval", "demo") else ("1 = 1", ())
+
+    @app.get("/api/console/conversations", dependencies=ops)
+    def conversations(status: str = "", reason: str = "", lang: str = "", brand: str = "", q: str = "", source: str = "", limit: int = 100):
+        where, args = source_filter(source)
+        clauses, params = [where], list(args)
+        for col, value in (("c.status", status), ("s.reason", reason), ("c.lang", lang), ("s.brand", brand)):
+            if value:
+                clauses.append(f"{col} = ?")
+                params.append(value)
+        if q:
+            clauses.append("(lower(s.awb) LIKE ? OR lower(s.name) LIKE ?)")
+            params += [f"%{q.lower()}%"] * 2
+        rows = service.db.all(
+            "SELECT c.id, c.status, c.outcome, c.mode, c.lang, c.source, c.handoff_reason, c.started_at, c.updated_at, c.last_in_at, c.last_out_at, "
+            "s.awb, s.brand, s.reason, s.name, s.attempt_no, "
+            "(SELECT text FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_text, "
+            "(SELECT sender FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_sender "
+            f"FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE {' AND '.join(clauses)} "
+            "ORDER BY CASE WHEN c.status = 'handoff' THEN 0 ELSE 1 END, c.updated_at DESC LIMIT ?", (*params, min(limit, 300)))
+        return {"conversations": rows}
+
+    @app.get("/api/console/conversations/{cid}", dependencies=ops)
+    def conversation(cid: str):
+        conv = service.conv(cid)
+        if not conv:
+            raise HTTPException(404, "No such conversation")
+        ship = service.shipment(conv["shipment_id"])
+        ship["phone"] = mask_phone(ship["phone"])
+        ship.pop("phone_hash")
+        conv.pop("state")
+        events = service.db.all("SELECT id, kind, detail, created_at FROM events WHERE shipment_id = ? ORDER BY id", (ship["id"],))
+        writes = service.db.all("SELECT action, payload, status, tries, error, updated_at FROM writes WHERE shipment_id = ? ORDER BY id", (ship["id"],))
+        return {"conversation": conv, "shipment": ship, "messages": service.messages(cid), "events": events, "writes": writes}
+
+    @app.get("/api/console/conversations/{cid}/tms", dependencies=ops)
+    def tms_record(cid: str):
+        conv = service.conv(cid) or {}
+        if not conv:
+            raise HTTPException(404, "No such conversation")
+        ship = service.shipment(conv["shipment_id"])
+        try:
+            return {"record": service.client(ship["tenant_id"]).shipment(ship["awb"])}
+        except TMSError as exc:
+            raise HTTPException(503, str(exc))
+
+    def with_conv(cid: str):
+        conv = service.conv(cid)
+        if not conv:
+            raise HTTPException(404, "No such conversation")
+        return conv, service.shipment(conv["shipment_id"])
+
+    @app.post("/api/console/conversations/{cid}/takeover", dependencies=ops)
+    def takeover(cid: str):
+        with service.lock("conv:" + cid):
+            conv, ship = with_conv(cid)
+            service.set_conv(conv, mode="human")
+            service.event(ship, "human_took_over", cid)
+        return {"ok": True}
+
+    @app.post("/api/console/conversations/{cid}/handback", dependencies=ops)
+    def handback(cid: str):
+        with service.lock("conv:" + cid):
+            conv, ship = with_conv(cid)
+            st = conv["state"]
+            st.update(draft={}, misses=0, ask=st.get("ask") or "when")
+            service.set_conv(conv, mode="agent", state=st, status="active" if conv["status"] == "handoff" else conv["status"], handoff_reason=None)
+            service.event(ship, "handed_back_to_agent", cid)
+        return {"ok": True}
+
+    @app.post("/api/console/conversations/{cid}/send", dependencies=ops)
+    def ops_send(cid: str, body: Text):
+        with service.lock("conv:" + cid):
+            conv, ship = with_conv(cid)
+            if conv["status"] == "opted_out" or service.is_opted_out(ship):
+                raise HTTPException(409, "This customer opted out. No more messages can be sent.")
+            if conv["mode"] != "human":
+                raise HTTPException(409, "Take over the chat first, so you and the agent do not both reply.")
+            service.add_message(conv, ship, "ops", body.text.strip())
+        return {"ok": True}
+
+    @app.post("/api/console/conversations/{cid}/action", dependencies=ops)
+    def ops_action(cid: str, body: Action):
+        """The desk books through the same ledger as the agent, so it cannot double book either."""
+        if body.action not in (*RESCUES, "rto"):
+            raise HTTPException(422, "Unknown action")
+        with service.lock("conv:" + cid):
+            conv, ship = with_conv(cid)
+            p = {k: str(v).strip() for k, v in body.payload.items()}
+            if body.action == "reattempt":
+                if not re.fullmatch(r"\d{4}-\d\d-\d\d", p.get("date", "")) or p.get("slot") not in ("morning", "afternoon", "evening"):
+                    raise HTTPException(422, "Pick a date and a slot")
+                payload = {"date": p["date"], "slot": p["slot"], "note": "Booked by NDR desk"}
+            elif body.action == "address":
+                if not p.get("line1") or not VALID_PIN.fullmatch(p.get("pincode", "")):
+                    raise HTTPException(422, "House number, street and a 6-digit pincode are needed")
+                payload = {"line1": p["line1"], "landmark": p.get("landmark", ""), "city": p.get("city") or ship["city"], "pincode": p["pincode"]}
+            else:
+                payload = {"mode": "prepaid"} if body.action == "prepaid" else {"reason": p.get("reason") or "Confirmed by NDR desk"}
+            service.event(ship, "desk_action", cid, action=body.action)
+            result, detail = service.write(conv, ship, body.action, payload)
+            if result == "conflict":
+                raise HTTPException(409, "One is already saved for this shipment. Ask the TMS team to change it, so the courier does not get two.")
+            if result == "rejected":
+                raise HTTPException(422, f"The TMS said no: {detail}")
+            if result == "done":
+                outcome = {"reattempt": "reattempt", "address": "address_update", "prepaid": "prepaid", "rto": "rto"}[body.action]
+                service.set_conv(conv, status="opted_out" if conv["status"] == "opted_out" else "resolved", outcome=outcome,
+                                 resolved_at=conv["resolved_at"] or clock.ts(), handoff_reason=None)
+        return {"result": result}
+
+    @app.post("/api/console/conversations/{cid}/skip-wait", dependencies=ops)
+    def skip_wait(cid: str):
+        """For demos: act now as if the customer had stayed silent."""
+        conv, _ = with_conv(cid)
+        if not conv["reminded_at"]:
+            return {"did": "reminder" if agent.remind(cid) else "nothing"}
+        agent.give_up(cid)
+        return {"did": "handoff"}
+
+    @app.post("/api/console/demo", dependencies=ops)
+    def run_demo():
+        """Plays scripted customers against real sandbox shipments. Marked 'demo' everywhere."""
+        tenant = service.main_tenant()
+        if not tenant:
+            raise HTTPException(503, "Shipments are still loading from the TMS. Try again in a minute.")
+        return {"started": demo.play(agent, tenant["id"])}
+
+    @app.get("/api/console/metrics", dependencies=ops)
+    def metrics(source: str = ""):
+        where, args = source_filter(source)
+        rows = service.db.all(
+            "SELECT c.status, c.outcome, c.mode, c.lang, c.started_at, c.first_reply_at, c.resolved_at, c.llm_in, c.llm_out, c.handoff_reason, s.reason, "
+            "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.sender IN ('agent', 'ops')) AS sent "
+            f"FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE {where}", args)
+        contacted = [r for r in rows if r["sent"]]
+        resolved = [r for r in contacted if r["resolved_at"]]
+        rescued = [r for r in contacted if r["outcome"] in RESCUED]
+        cost = sum(r["sent"] for r in contacted) * settings.whatsapp_inr_per_msg + sum(
+            r["llm_in"] * settings.llm_usd_in + r["llm_out"] * settings.llm_usd_out for r in contacted) / 1e6 * settings.inr_per_usd
+        minutes = [(r["resolved_at"] - r["started_at"]) / 60 for r in resolved]
+        reasons = {}
+        for r in contacted:
+            row = reasons.setdefault(r["reason"], {"contacted": 0, "rescued": 0})
+            row["contacted"] += 1
+            row["rescued"] += r["outcome"] in RESCUED
+        outcomes = {}
+        for r in contacted:
+            name = r["outcome"] or ("handoff" if r["status"] == "handoff" else "open")
+            outcomes[name] = outcomes.get(name, 0) + 1
+        loaded = service.db.one("SELECT COUNT(*) AS n FROM shipments")["n"]
+        waiting = service.db.one("SELECT COUNT(*) AS n FROM writes WHERE status = 'pending'")["n"]
+        return {"shipments": loaded, "contacted": len(contacted), "replied": sum(bool(r["first_reply_at"]) for r in contacted),
+                "resolved": len(resolved), "rescued": len(rescued), "rescued_pct": round(100 * len(rescued) / len(contacted), 1) if contacted else None,
+                "median_minutes_to_resolve": round(statistics.median(minutes), 1) if minutes else None,
+                "needs_human": sum(r["status"] == "handoff" for r in contacted), "opted_out": sum(r["status"] == "opted_out" for r in contacted),
+                "cost_inr": round(cost, 2), "cost_per_rescue_inr": round(cost / len(rescued), 2) if rescued else None,
+                "by_reason": reasons, "outcomes": outcomes, "pending_writes": waiting, "poll": worker.status}
+
+    @app.get("/api/console/brands", dependencies=ops)
+    def brands():
+        return all_brands()
+
+    @app.exception_handler(Exception)
+    async def crash(_: Request, exc: Exception):
+        log.exception("unhandled %s", type(exc).__name__)
+        return JSONResponse({"detail": "Something went wrong on our side"}, status_code=500)
+
+    return app

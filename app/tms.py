@@ -49,7 +49,8 @@ class TMSUnavailable(TMSError):
 class RateLimiter:
     """Sliding 60-second window per API key. Background calls leave room for customers."""
 
-    def __init__(self, per_min: int, reserve: int = 10):
+    def __init__(self, per_min: int, reserve: int = 10, monotonic=time.monotonic):
+        self.monotonic = monotonic
         self.per_min, self.reserve = per_min, min(reserve, per_min - 1)
         self.hits: collections.deque = collections.deque()
         self.blocked_until = 0.0
@@ -57,7 +58,7 @@ class RateLimiter:
 
     def wait_needed(self, background: bool) -> float:
         with self.lock:
-            now = time.monotonic()
+            now = self.monotonic()
             while self.hits and now - self.hits[0] >= 60:
                 self.hits.popleft()
             if now < self.blocked_until:
@@ -70,7 +71,7 @@ class RateLimiter:
 
     def block(self, seconds: float) -> None:
         with self.lock:
-            self.blocked_until = max(self.blocked_until, time.monotonic() + seconds)
+            self.blocked_until = max(self.blocked_until, self.monotonic() + seconds)
 
 
 _limiters: dict[str, RateLimiter] = {}
@@ -90,9 +91,11 @@ def _contains(blob, *needles: str) -> bool:
 
 
 class TMSClient:
-    def __init__(self, api_key: str, base_url: str | None = None, transport=None, sleep=time.sleep):
+    def __init__(self, api_key: str, base_url: str | None = None, transport=None, sleep=time.sleep,
+                 monotonic=time.monotonic, limiter: RateLimiter | None = None):
         self.key = api_key
-        self.sleep = sleep
+        self.sleep, self.monotonic = sleep, monotonic
+        self.limiter = limiter or limiter_for(api_key)
         self.http = httpx.Client(
             base_url=base_url or settings.tms_base_url,
             timeout=settings.tms_timeout_s,
@@ -105,14 +108,14 @@ class TMSClient:
     def request(self, method: str, path: str, *, body=None, params=None, idem_key=None,
                 background=False, budget_s: float | None = None):
         budget = budget_s if budget_s is not None else (180 if background else settings.tms_inline_budget_s)
-        deadline = time.monotonic() + budget
+        deadline = self.monotonic() + budget
         headers = {"Idempotency-Key": idem_key} if idem_key else {}
-        limiter = limiter_for(self.key)
+        limiter = self.limiter
         attempt, unclear = 0, False
         while True:
             wait = limiter.wait_needed(background)
             if wait > 0:
-                if time.monotonic() + wait > deadline:
+                if self.monotonic() + wait > deadline:
                     raise TMSUnavailable("rate limit wait is longer than the time budget")
                 self.sleep(wait)
                 continue
@@ -138,7 +141,7 @@ class TMSClient:
                         return data if data is not None else {}
                     unclear, reason, pause = True, "unreadable body", self._backoff(attempt)
             log.info("%s %s attempt %s failed (%s), retry in %.1fs", method, self._safe(path), attempt, reason, pause)
-            if time.monotonic() + pause > deadline:
+            if self.monotonic() + pause > deadline:
                 raise TMSUnavailable(f"gave up after {attempt} attempts, last: {reason}")
             self.sleep(pause)
 

@@ -67,7 +67,7 @@ T: dict[str, dict[str, str]] = {
     "stop_line": {
         EN: "Reply STOP to get no more messages.", HG: "Message band karne ke liye STOP likhein.",
         HI: "संदेश बंद करने के लिए STOP लिखें।", TA: "செய்திகளை நிறுத்த STOP என்று அனுப்புங்கள்."},
-    "lang_line": {EN: "हिंदी या தமிழ் में भी लिख सकते हैं / தமிழிலும் எழுதலாம்."},
+    "lang_line": {EN: "आप हिंदी में भी लिख सकते हैं। தமிழிலும் எழுதலாம்."},
 
     # ---- questions
     "ask_when": {

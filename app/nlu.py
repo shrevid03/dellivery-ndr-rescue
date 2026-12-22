@@ -15,7 +15,9 @@ WORD = rf"\w{DEV}{TAM}"
 def rx(*alts: str, end=True) -> re.Pattern:
     """Whole-word match that also works for Indic scripts, where \\b does not."""
     tail = rf"(?![{WORD}])" if end else ""
-    return re.compile(rf"(?<![{WORD}])(?:{'|'.join(alts)}){tail}", re.I)
+    # In Python \\w leaves out Indic vowel signs, so "\\w*" is widened to cover them.
+    body = "|".join(alts).replace("\\w*", f"[{WORD}]*")
+    return re.compile(rf"(?<![{WORD}])(?:{body}){tail}", re.I)
 
 
 def norm(text: str) -> str:
@@ -145,7 +147,7 @@ AWAY = re.compile(
     r"ghar (?:pe|par|mein|me) nahi|nahi (?:hoon|hu|rahunga|rahungi|hunga|hoonga|milunga|ho paunga|ho payega)|"
     r"(?:घर|यहाँ|यहां) (?:पर|में|पे)? ?नहीं|नहीं (?:हूँ|हूं|रहूँगा|रहूंगा|रहूँगी|रहूंगी|मिलूंगा)|बाहर|"
     r"இருக்க மாட்ட\w*|இல்லை|வெளியூர்\w*|ஊரில் இல்லை|irukka maat\w*")
-PAST = rx("tha", "thi", "the", "था", "थी", "थे", "aaya", "आया", "aye", "gaya", "गया", "was", "were", "came", "had", "didn't",
+PAST = rx("tha", "thi", "था", "थी", "थे", "aaya", "आया", "aye", "gaya", "गया", "was", "were", "came", "had", "didn't",
           "missed", "called")
 SEND = re.compile(r"bhej|deliver|aa ?ja|aao|aana|la+o\b|le aa|de do|de dena|chahiye|send|come|bring|theek|thik|ok\b|works|"
                   r"भेज|आ जा|आना|आइए|आओ|ला दो|दे दो|दे देना|डिलीवर|चाहिए|ठीक|வாருங்க|அனுப்ப|கொண்டு|வாங்க|வரலாம்|வேண்டும்|சரி|"
@@ -471,8 +473,8 @@ NOT_ORDERED = re.compile(
 CANCEL = re.compile(
     r"\bcancel\w*|\breturn (?:it|this|the|back|kar|to|order|my)|\breturn\b\s*(?:please|pls)?\W*$|send (?:it |this )?back|take (?:it |this )?back|"
     r"(?:don't|do not|dont|no longer|not)\s+(?:\w+\s+){0,2}?(?:want|need)\b(?!\s+(?:to\s+)?(?:cancel|pay|cash|return|any trouble))|not interested|no longer (?:want|need)|"
-    r"(?:nahi+n?|nhi) (?:chahiye|chaiye|chahie|lena|lunga|lungi|leni)|wapa?s (?:le|kar|bhej|karo)|\brefuse\b|reject|"
-    r"रद्द|कैंसल|कैंसिल|नहीं (?:चाहिए|लेना|लूंगा|लूँगा|लेनी)|वापस (?:ले|कर|भेज)|மறு(?:க்கிறேன்)|ரத்து|கேன்சல்|திருப்பி அனுப்ப|"
+    r"(?:nahi+n?|nhi) (?:chahiye|chaiye|chahie|lena|lunga|lungi|leni)|(?<!paisa )(?<!paise )\bwapa?s\b(?!\s*(?:aa|deliver|try|mat|nahi))|\brefuse\b|reject|"
+    r"रद्द|कैंसल|कैंसिल|नहीं (?:चाहिए|लेना|लूंगा|लूँगा|लेनी)|(?<!पैसे )(?<!पैसा )वापस(?!\s*(?:आ|मत|नहीं))|மறு(?:க்கிறேன்)|ரத்து|கேன்சல்|திருப்பி அனுப்ப|"
     r"(?:இனி |எனக்கு |இது |இந்த ஆர்டர் |ஆர்டர் |பார்சல் )(?:இது )?வேண்டாம்|(?:enakku |ithu )?vend[aá]+m|venda\b|thiruppi anupp|"
     r"keep it yourself|bought (?:it )?(?:from )?(?:somewhere else|elsewhere|another)")
 PREPAID = re.compile(
@@ -591,7 +593,7 @@ def parse(raw: str, today: date, expect: str | None = None) -> Parsed:
     p.promise = bool(PROMISE.search(t))
     p.condition = p.promise and bool(CONDITION.search(t))
     p.keep = bool(KEEP.search(t))
-    p.not_ordered = bool(NOT_ORDERED.search(t))
+    p.not_ordered = bool(NOT_ORDERED.search(t)) and not p.keep
     p.cancel = p.cancel or p.not_ordered or (bool(CANCEL.search(t)) and not p.keep)
     # "Not tomorrow, Friday" turns down a day, not the order.
     if p.cancel and not p.not_ordered and p.when.day and not re.search(r"cancel|return|wapa?s|रद्द|वापस|ரத்து|திருப்பி", t):
