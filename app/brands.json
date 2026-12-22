@@ -1,0 +1,9 @@
+{
+  "default": {"tone": "warm", "languages": ["en", "hinglish", "hi", "ta"], "actions": ["reattempt", "address", "prepaid", "rto"]},
+  "boAt": {"tone": "casual"},
+  "Snitch": {"tone": "casual"},
+  "Bewakoof": {"tone": "casual"},
+  "The Souled Store": {"tone": "casual"},
+  "Wakefit": {"tone": "formal"},
+  "Lenskart Lite": {"tone": "formal"}
+}
