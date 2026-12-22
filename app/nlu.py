@@ -132,8 +132,8 @@ GREETING = re.compile(r"\b(?:very )?good\s*(?:morning|afternoon|evening|night)\b
 ANY_SLOT = rx("any\\s?time", "any slot", "whenever", "kabhi bhi", "kabhi v", "कभी भी", "whole day", "all day", "din bhar",
               "poora din", "पूरा दिन", "eppo venumnaalum", "eppo vena\\w*")
 ANY_TA = re.compile(r"எப்போது\s*வேண்டுமானாலும்|எப்ப\s*வேணா\w*|எந்த\s*நேரமும்")
-ASAP = rx("asap", "as soon as possible", "jaldi", "immediately", "urgent\\w*", "right now", "abhi", "जल्दी", "अभी", "तुरंत",
-          "earliest", "soon", "seekiram", "udane")
+ASAP = rx("asap", "as soon as possible", "jaldi", "immediately", "urgent\\w*", "जल्दी", "तुरंत", "earliest", "seekiram", "udane")
+NOW = rx("right now", "now", "abhi", "अभी", "soon", "ippo")  # only about delivery next to a word like "send"
 ASAP_TA = re.compile(r"சீக்கிரம்|உடனே|உடனடியாக")
 TIME = re.compile(
     r"(?<![\d/])(\d{1,2})(?:[:.](\d\d))?\s*(a\.?m\.?|p\.?m\.?|baje|bje|बजे|மணி\w*|mani|o'?\s?clock)(?![a-z])"
@@ -182,7 +182,7 @@ class When:
 
 def parse_when(t: str, today: date, address=False) -> When:
     t = GREETING.sub(" ", t)
-    out = When(asap=bool(ASAP.search(t) or ASAP_TA.search(t)), any_slot=bool(ANY_SLOT.search(t) or ANY_TA.search(t)))
+    out = When(asap=bool(ASAP.search(t) or ASAP_TA.search(t) or (NOW.search(t) and re.search(r"bhej|deliver|send|bring|le aa|भेज|ला दो|anupp", t))), any_slot=bool(ANY_SLOT.search(t) or ANY_TA.search(t)))
     out.far = bool(FAR.search(t) or FAR_TA.search(t))
     days: list[tuple[int, date]] = []
     slots: list[tuple[int, str]] = []
@@ -326,9 +326,18 @@ class Address:
     bad_pincode: str | None = None   # a number that cannot be a pincode
     house_only: bool = False         # "house number is 14": goes in front of the old address
     no_landmark: bool = False
+    city: str | None = None
 
     def __bool__(self) -> bool:
         return bool(self.line1 or self.landmark or self.pincode or self.bad_pincode or self.no_landmark)
+
+
+CITIES = {"mumbai": "Mumbai", "bombay": "Mumbai", "मुंबई": "Mumbai", "मुम्बई": "Mumbai", "delhi": "Delhi", "new delhi": "Delhi", "दिल्ली": "Delhi",
+          "bengaluru": "Bengaluru", "bangalore": "Bengaluru", "chennai": "Chennai", "madras": "Chennai", "சென்னை": "Chennai",
+          "coimbatore": "Coimbatore", "kovai": "Coimbatore", "கோயம்புத்தூர்": "Coimbatore", "கோவை": "Coimbatore", "hyderabad": "Hyderabad",
+          "jaipur": "Jaipur", "जयपुर": "Jaipur", "lucknow": "Lucknow", "लखनऊ": "Lucknow", "patna": "Patna", "पटना": "Patna", "pune": "Pune", "पुणे": "Pune"}
+PIN_CITY = {"110": "Delhi", "400": "Mumbai", "560": "Bengaluru", "600": "Chennai", "641": "Coimbatore", "500": "Hyderabad",
+            "302": "Jaipur", "226": "Lucknow", "800": "Patna", "411": "Pune"}
 
 
 HOUSE_ONLY = re.compile(r"(?i)^\W*(?:my |mera |correct |the )*(?:house|flat|door|plot|h\.?\s?no|makan|ghar)\.?\s*(?:ka |no\.?|number|num|#)*\s*(?:is|hai|:|-)*\s*"
@@ -366,6 +375,9 @@ def parse_address(raw: str, expect: str | None = None) -> Address | None:
     if m and expect != "landmark":
         out.line1, out.house_only = (m.group(1) or m.group(2)).strip(), True
         return out
+    if expect == "line1" and re.fullmatch(r"\W*[A-Za-z]?[\s-]?\d[\w/-]*\W*", text):
+        out.line1, out.house_only = text.strip(" ,.#"), True
+        return out
 
     looks_like = bool(HOUSE.search(low) or HOUSE_TA.search(low)) and bool(re.search(r"\d", text))
     has_landmark = bool(LM_PRE.search(text) or LM_POST.search(text))
@@ -374,9 +386,13 @@ def parse_address(raw: str, expect: str | None = None) -> Address | None:
         return out if out else None
 
     # Drop an opening sentence that only says the old address was wrong.
-    parts = re.split(r"(?<=[^\d\s]{2})[.।!?]\s+", text, maxsplit=1)
-    if len(parts) == 2 and ADDR_TALK.search(norm(parts[0])) and not re.search(r"\d", parts[0]):
-        text = parts[1]
+    while True:
+        parts = re.split(r"(?<=[^\d\s]{2})[.।!?]\s+", text, maxsplit=1)
+        if len(parts) == 2 and not re.search(r"[\d,]", parts[0]) and re.search(r"\d", parts[1]) and not (
+                LM_PRE.search(parts[0]) or LM_POST.match(parts[0])):
+            text = parts[1]
+        else:
+            break
     changed = True
     while changed:
         changed = False
@@ -421,19 +437,22 @@ def parse_address(raw: str, expect: str | None = None) -> Address | None:
             continue
         if not housey and re.search(r"deliver|bhej|send|come|call|thank|जल्दी|भेज|அனுப்ப|sorry|wrong|galat|गलत|தவறு|correct", n):
             continue
-        if re.fullmatch(r"(?i)india|bharat", seg):
+        if n in ("india", "bharat"):
+            continue
+        if n in CITIES:
+            out.city = CITIES[n]
             continue
         line.append(seg)
     if expect == "landmark" and not out.landmark and line and not looks_like:
         out.landmark, line = ", ".join(line), []
-    if line and (looks_like or expect == "line1" or len(line) > 1 or re.search(r"\d", line[0])):
+    if line and (looks_like or any(HOUSE.search(norm(x)) for x in line) or expect == "line1" or len(line) > 1 or re.search(r"\d", line[0])):
         out.line1 = ", ".join(line)
     return out if out else None
 
 
 # ---------------------------------------------------------------- what they want
 
-STOP_ONLY = re.compile(r"^\W*(?:please |pls |plz |ok |just )?(?:stop+|unsubscribe|opt[\s-]?out|स्टॉप|ஸ்டாப்|நிறுத்து\w*|रोको|रुको)"
+STOP_ONLY = re.compile(rf"^\W*(?:please |pls |plz |ok |just )?(?:stop+|unsubscribe|opt[\s-]?out|स्टॉप|ஸ்டாப்|நிறுத்து[{WORD}]*|रोको|रुको)"
                        r"(?:\s+(?:it|this|now|please|pls|plz|karo|kar do|करो|कर दो|பண்ணுங்க|செய்யுங்கள்))*\W*$")
 STOP_MSG = re.compile(
     r"\bstop\b[^.!?]{0,20}(?:messag|sending|texting|contact|whatsapp|\bmsg|\bsms|bhejna|calling|bothering|spam|notif|chat)|"
@@ -442,7 +461,7 @@ STOP_MSG = re.compile(
     r"(?:message|msg|messages|sms|whatsapp)\s*(?:karna |bhejna |bhejne |krna |aana )?(?:mat|band|bandh|na)\s*(?:karo|kro|bhejo|bhejna|kar do|kijiye|kare)?|"
     r"(?:mat|na) (?:bhejo|karo|kijiye) (?:message|msg)|bhejna band|मैसेज (?:करना |भेजना )?(?:मत|बंद|न )|(?:मैसेज|संदेश) (?:न|मत|नहीं) भेज|"
     r"भेजना बंद|मैसेज नहीं चाहिए|(?:மெசேஜ|செய்தி|குறுஞ்செய்தி|மெசெஜ்)\S* ?(?:அனுப்பாதீ|அனுப்ப வேண்டாம்|வேண்டாம்|நிறுத்த)|"
-    r"message anuppa ?(?:dheenga|thinga|vendam)")
+    r"(?:ye|yeh) sab band kar|band kar\w* (?:ye|yeh) sab|^\W*band kar(?:o|do| do)\W*$|message anuppa ?(?:dheenga|thinga|vendam)")
 STOP_CAPS = re.compile(r"(?<![A-Za-z])STOP(?![A-Za-z])")
 STOP_PLACE = re.compile(r"(?i)(?:bus|metro|tram|auto|truck)\s*stop|non\s*-?\s*stop|stop (?:ke|के) ")
 
@@ -455,7 +474,7 @@ ABUSE = rx("idiots?", "useless", "stupids?", "f+u+c+k\\w*", "fck\\w*", "shit\\w*
            "दिमाग मत", "परेशान मत", "pareshan mat", "tang mat", "don't (?:disturb|bother) me", "leave me alone")
 ABUSE_TA = re.compile(r"பயனற்ற|முட்டாள்|தொல்லை|நாயே|லூசு|வெட்டி|போடா|கேவல|எரிச்சல்|மோசமான|திருட")
 PROMISE = re.compile(
-    r"discount|\brefund\w*|cash\s?back|coupon|voucher|promo|\boffer\b|free delivery|for free|\bfree (?:me|mein|gift)|compensat|"
+    r"discount|\brefund\w*|cash\s?back|coupon|voucher|promo|\boffer\b|free delivery|deliver\w* (?:it )?free|for free|\bfree (?:me|mein|gift)|compensat|"
     r"\d+\s*(?:%|percent|pct)|(?:reduce|less|lower|kam|km) (?:the )?(?:price|amount|rate|karo|kar do|kardo)|(?:price|paisa|paise|rate|amount) (?:kam|less)|"
     r"paisa? wapa?s|paise wapa?s|छूट|डिस्काउंट|रिफंड|पैसे? वापस|कम कर|मुफ्त|कैशबैक|தள்ளுபடி|பணத்தை? திரும்ப|பணம் திரும்ப|டிஸ்கவுண்ட்|இலவச|ரீஃபண்ட்|"
     r"ரிஃபண்ட்|thallupadi")
@@ -518,6 +537,10 @@ AFFIRM = re.compile(rf"^\W*(?:yes+|yep|yeah|yup|ya+|ha+n+|haa+|ha|ji+(?: ha+n?)?
 DENY = re.compile(rf"^\W*(?:no+|nope|nah+|na|nahi+n?|nhi|not? (?:correct|right|ok)|wrong|incorrect|galat|don't|नहीं|नही|ना|गलत|मत|இல்லை|தவறு|வேண்டாம்|illa+i?|thappu|venda+m?)(?![{WORD}])|👎|"
                   r"(?:that's|this is|it's) (?:wrong|not)|galat hai|sahi nahi|theek nahi|thik nahi|गलत है|सही नहीं|ठीक नहीं|சரியில்லை|சரி இல்லை|not (?:correct|right|okay)|yes (?:but )?(?:it's )?wrong|haan? galat")
 GREET = re.compile(r"^\W*(?:hi+|hello+|hey+|namaste|namaskar|vanakkam|good \w+|नमस्ते|नमस्कार|வணக்கம்|हेलो|हैलो|\?+)\W*$")
+NOTES = [
+    ("Call before coming", re.compile(r"call (?:me )?before|before (?:coming|you come|delivery)|(?:aane|aney) se pehle|call kar(?:ke|kar) (?:hi )?aa|आने से पहले|வருவதற்கு முன்")),
+    ("Leave with guard or neighbour if not home", re.compile(r"(?:give|leave|hand|de|rakh)\b.{0,25}(?:neighbou?r|guard|security|watchman|reception)|(?:neighbou?r|guard|security|watchman|padosi)\w* (?:ko|ke paas|ke pass) (?:de|rakh|chhod|chod)|गार्ड को|पड़ोसी को")),
+]
 THANKS = re.compile(r"^\W*(?:ok(?:ay)? )?(?:thanks?(?: you)?(?: so much)?|thank u|thx|ty|dhanyawad|shukriya|धन्यवाद|शुक्रिया|நன்றி|nandri)\W*$")
 
 
@@ -552,6 +575,7 @@ class Parsed:
     greet: bool = False
     thanks: bool = False
     off_topic: bool = False
+    note: str | None = None
     phone: str | None = None
 
     @property
@@ -610,6 +634,9 @@ def parse(raw: str, today: date, expect: str | None = None) -> Parsed:
     p.deny = bool(DENY.search(t)) and not re.match(r"^\W*no (?:problem|issue)", t)
     p.affirm = bool(AFFIRM.search(t)) and not p.deny
     p.want = (bool(WANT.search(t)) or p.keep) and not p.cancel
+    p.note = next((name for name, pat in NOTES if pat.search(t)), None)
+    if p.note and not re.search(r"cancel|complain", t):
+        p.human = False
     p.greet, p.thanks = bool(GREET.match(t)), bool(THANKS.match(t))
     if OFF_TOPIC.search(t) and not p.when.slot and not p.address and not re.search(r"deliver|parcel|order|bhej|पार्सल|ऑर्डर|ஆர்டர்", t):
         p.off_topic, p.info, p.when, p.want = True, None, When(), False

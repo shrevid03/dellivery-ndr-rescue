@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from . import clock, llm
 from .brands import brand_config
 from .masking import mask
-from .nlu import Address, Parsed, When, norm, parse
+from .nlu import PIN_CITY, Address, Parsed, When, norm, parse
 from .service import Service
 from .texts import day_text, slot_text, t
 from .tms import TMSError
@@ -18,6 +18,7 @@ log = logging.getLogger("agent")
 
 MAX_DAYS = 3
 SLOT_ENDS = {"morning": 12, "afternoon": 16, "evening": 21}
+SLOT_STARTS = {"morning": 9, "afternoon": 12, "evening": 16}
 RESCUES = ("reattempt", "address", "prepaid")
 OUTCOME = {"reattempt": "reattempt", "address": "address_update", "prepaid": "prepaid", "rto": "rto"}
 MAX_MISSES = 3
@@ -149,6 +150,8 @@ class Agent:
                 return self.opt_out(conv, ship)
         if p.phone and p.phone != ship["phone"][-10:]:
             st["alt_phone"] = p.phone
+        if p.note:
+            st["note"] = p.note
 
         if st.get("ask") == "confirm":
             moved = (p.when.day and p.when.day.isoformat() != draft.get("date")) or (p.when.slot and p.when.slot != draft.get("slot"))
@@ -284,13 +287,19 @@ class Agent:
             slot = "morning"
         if w.asap and not p.prepaid and not w.day and not draft.get("date"):  # "UPI link bhejo, abhi" is about paying
             if not slot:
-                slot = next((s for s in SLOT_ENDS if not slot_over(s)), "morning")
-            w.day = next_day(today, slot)
+                slot = next((s for s, begins in SLOT_STARTS.items() if clock.now().hour < begins), None)
+                if not slot:  # today is over, so the first slot tomorrow
+                    slot, w.day = "morning", next_day(today, "morning", 1)
+            w.day = w.day or next_day(today, slot)
         if slot:
             draft["slot"] = slot
         if w.any_slot and not w.day and not draft.get("date"):
             w.day = next_day(today, slot, 1)
 
+        far_sunday = w.day and w.day.weekday() == 6 and w.day > today + timedelta(days=MAX_DAYS)
+        if far_sunday and not st.get("far_asked"):
+            st["far_asked"] = True
+            return self.suggest(st, lang, "sunday", last_day(today))
         if w.far or (w.day and w.day > today + timedelta(days=MAX_DAYS)):
             if st.get("far_asked"):
                 return self.handoff(conv, ship, st, "wants a day beyond the 3-day window")
@@ -330,6 +339,8 @@ class Agent:
                 addr["line1"] = a.line1
         if a.landmark:
             addr["landmark"] = a.landmark
+        if a.city:
+            addr["said_city"] = a.city
         if a.no_landmark:
             addr["no_landmark"] = True
         # The customer sent only the missing piece, so the rest of the address on file stands.
@@ -353,7 +364,7 @@ class Agent:
             self.s.event(ship, "pincode_checked", conv["id"], pincode=pin, serviceable=found["serviceable"])
             if not found["serviceable"]:
                 return self.pin_problem(conv, ship, st, "unserviceable", pin)
-            addr["pincode"], addr["city"] = pin, found["city"] or ship["city"]
+            addr["pincode"], addr["city"] = pin, found["city"] or addr.get("said_city") or PIN_CITY.get(pin[:3]) or ship["city"]
         return None
 
     def pin_problem(self, conv: dict, ship: dict, st: dict, key: str, pin: str):
@@ -443,6 +454,8 @@ class Agent:
             jobs.append(("prepaid", {"mode": "prepaid"}))
         if draft.get("date"):  # last, because the slot is only useful once the address is right
             note = "Confirmed by customer on chat"
+            if st.get("note"):
+                note += f". {st['note']}"
             if st.get("alt_phone"):
                 note += f". Call {st['alt_phone']}"
             jobs.append(("reattempt", {"date": draft["date"], "slot": draft["slot"], "note": note}))
