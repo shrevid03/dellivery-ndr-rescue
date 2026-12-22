@@ -193,3 +193,22 @@ def test_patterns_flag_a_real_cluster_and_ignore_noise(world):
         world.s.save_ndr(world.tenant["id"], ndr)
     top = find_patterns(world.s.db, world.tenant["id"])["groups"][0]
     assert (top["name"], top["reason"]) == ("400001", "CUSTOMER_NOT_REACHABLE")
+
+
+def test_polling_contacts_new_failures_and_skips_closed_ones(world, monkeypatch):
+    from app.config import settings
+    from app.worker import Worker
+    monkeypatch.setattr(settings, "tms_api_key", "key")
+    monkeypatch.setattr(settings, "public_url", "https://x")
+    monkeypatch.setattr(settings, "webhook_token", "t")  # the stand-in has no webhooks, so registering fails
+    monkeypatch.setattr(settings, "auto_contact_limit", 2)
+    for i in range(3):
+        world.tms.add(f"N{i}")
+    worker = Worker(world.agent)
+    worker.poll()
+    assert worker.status["last_poll_error"] is None
+    assert sorted(r["awb"] for r in world.s.db.all("SELECT s.awb FROM conversations c JOIN shipments s ON s.id = c.shipment_id")) == ["N1", "N2"]
+    del world.tms.ndrs["N0"]
+    monkeypatch.setattr(settings, "auto_contact_limit", 10)
+    worker.poll()
+    assert world.s.db.one("SELECT COUNT(*) AS n FROM conversations")["n"] == 2

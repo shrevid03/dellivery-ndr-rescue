@@ -111,11 +111,17 @@ class TMSClient:
         deadline = self.monotonic() + budget
         headers = {"Idempotency-Key": idem_key} if idem_key else {}
         limiter = self.limiter
+        # Waiting for the rate limit is not a fault, so it has its own allowance: one full window.
+        patience = 65.0
         attempt, unclear = 0, False
         while True:
             wait = limiter.wait_needed(background)
             if wait > 0:
-                if self.monotonic() + wait > deadline:
+                if not background:
+                    if wait > patience:
+                        raise TMSUnavailable("the rate limit did not clear in time")
+                    patience, deadline = patience - wait, deadline + wait
+                elif self.monotonic() + wait > deadline:
                     raise TMSUnavailable("rate limit wait is longer than the time budget")
                 self.sleep(wait)
                 continue
@@ -128,7 +134,8 @@ class TMSClient:
                 if res.status_code == 429:
                     pause = self._retry_after(res)
                     limiter.block(pause)
-                    reason = "429"
+                    log.info("%s %s was rate limited for %.1fs", method, self._safe(path), pause)
+                    continue  # the wait happens at the top of the loop
                 elif res.status_code >= 500:
                     unclear, reason, pause = True, str(res.status_code), self._backoff(attempt)
                 elif res.status_code >= 400:

@@ -16,7 +16,7 @@ class Settings:
         self.tms_api_key = os.getenv("TMS_API_KEY", "")
         # The documented limit is 30 a minute. Staying under it leaves room for clock differences.
         self.tms_rate_per_min = _int("TMS_RATE_PER_MIN", 28)
-        self.tms_timeout_s = _int("TMS_TIMEOUT_S", 10)
+        self.tms_timeout_s = _int("TMS_TIMEOUT_S", 8)
         # How long a customer waits for a write before it moves to the background queue.
         self.tms_inline_budget_s = _int("TMS_INLINE_BUDGET_S", 40)
 

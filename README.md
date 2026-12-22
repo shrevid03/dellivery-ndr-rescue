@@ -58,13 +58,13 @@ curl -X POST $URL/api/eval/conversations -H 'content-type: application/json' -d 
 curl -X POST $URL/api/eval/conversations/$ID/messages -H 'content-type: application/json' -d '{"text":"kal shaam ko"}'
 ```
 
-The second call returns after the TMS write has finished. If the TMS gives no clear answer for 40 seconds, it returns a "still saving" message and the write carries on in the background.
+The second call returns after the TMS write has finished. If the TMS gives no clear answer for 40 seconds, not counting waits for the rate limit, it returns a "still saving" message and the write carries on in the background.
 
 ## Tests and results
 
 | Check | Command | Result on the local stand-in TMS |
 |---|---|---|
-| Unit and API tests | `python -m pytest` | 222 pass, on SQLite and Postgres |
+| Unit and API tests | `python -m pytest` | 224 pass, on SQLite and Postgres |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |
@@ -82,8 +82,8 @@ It runs the real agent, worker and client against a simulated TMS and simulated 
 | | Normal | 40% of responses lost | 2-hour outage | 400 failures in an hour |
 |---|---|---|---|---|
 | Double bookings | 0 | 0 | 0 | 0 |
-| Contacted within 30 min | 100% | 100% | 89% | 100% |
-| Slowest reply to a customer | 2 s | 37 s | 40 s | 2 s |
+| Contacted within 30 min | 100% | 100% | 88% | 100% |
+| Slowest reply to a customer | 2 s | 39 s | 40 s | 2 s |
 | Rescued | 70% | 70% | 70% | 71% |
 
 The rescue rate only reflects how often we assumed customers would answer (`BEHAVIOUR` in `evals/twin.py`). The other rows are what the system does under stress.

@@ -80,15 +80,21 @@ class Worker:
                 tenant = self.s.main_tenant()
                 if not tenant:
                     tenant = self.s.tenant(TMSClient.create_tenant("ndr-rescue-pilot"), "main")
-                if settings.public_url and settings.webhook_token and not self.status.get("webhook"):
-                    self.s.client(tenant["id"]).register_webhook(f"{settings.public_url}/webhooks/tms?token={settings.webhook_token}")
-                    self.status["webhook"] = True
-                count = 0
+                self.register_webhook(tenant["id"])
+                known = {r["ndr_id"]: r for r in self.s.db.all("SELECT id, ndr_id, tms_status FROM shipments WHERE tenant_id = ?", (tenant["id"],))}
+                seen, count = set(), 0
                 for ndr in self.s.client(tenant["id"]).iter_ndrs():
-                    self.s.save_ndr(tenant["id"], ndr)
+                    ndr_id = str(ndr.get("ndr_id") or ndr.get("id") or ndr["awb"])
+                    seen.add(ndr_id)
+                    if ndr_id not in known or known[ndr_id]["tms_status"] != str(ndr.get("status") or "open"):
+                        self.s.save_ndr(tenant["id"], ndr)
                     count += 1
                     if count % 50 == 0:
                         self.status["seen"] = max(self.status["seen"], count)
+                # Gone from the open list means someone closed it, so we must not start a chat about it.
+                for ndr_id, row in known.items():
+                    if ndr_id not in seen and row["tms_status"].lower() == "open":
+                        self.s.db.update("shipments", row["id"], tms_status="closed")
                 self.status.update(last_poll_ok=clock.ts(), last_poll_error=None, seen=count)
             except TMSError as exc:
                 self.status["last_poll_error"] = str(exc)
@@ -96,6 +102,15 @@ class Worker:
             tenant = self.s.main_tenant()
             if tenant:
                 self.contact_new(tenant["id"])
+
+    def register_webhook(self, tenant_id: str) -> None:
+        if not (settings.public_url and settings.webhook_token) or self.status.get("webhook"):
+            return
+        try:
+            self.s.client(tenant_id).register_webhook(f"{settings.public_url}/webhooks/tms?token={settings.webhook_token}")
+            self.status["webhook"] = True
+        except TMSError as exc:  # polling covers us without it
+            log.warning("webhook not registered: %s", exc)
 
     def contact_new(self, tenant_id: str) -> None:
         """Newest failures first: they are the ones we can still reach within 30 minutes."""

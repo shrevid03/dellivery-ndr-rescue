@@ -88,3 +88,14 @@ def test_a_next_page_that_does_not_advance_stops():
     client = TMSClient("k", base_url="http://t", transport=httpx.MockTransport(
         lambda r: httpx.Response(200, json={"data": [{"awb": "A"}], "next_page": 1})), limiter=RateLimiter(100))
     assert len(list(client.iter_ndrs())) == 1
+
+
+def test_a_full_rate_limit_window_is_waited_out():
+    tms = MockTMS()
+    tms.add("A")
+    tms.client_per_min = 5
+    client = tms.client_factory("k")
+    for _ in range(5):
+        client.shipment("A")
+    client.write("reattempt", "A", SLOT, "key-1", budget_s=5)
+    assert len(tms.ships["A"]["reattempts"]) == 1 and tms.t >= 60
