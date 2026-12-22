@@ -88,7 +88,13 @@ function drawSummary(){
   const m=metrics;if(!m)return;const rows=Object.entries(m.by_reason).sort((a,b)=>b[1].contacted-a[1].contacted);
   $('side').replaceChildren(el('h2',{textContent:'Rescued by failure reason'}),rows.length?el('table',{},el('tr',{},...['Reason','Contacted','Rescued'].map(x=>el('th',{textContent:x}))),...rows.map(([k,v])=>el('tr',{},el('td',{textContent:REASON[k]||k}),el('td',{textContent:v.contacted}),el('td',{textContent:`${v.rescued} (${Math.round(100*v.rescued/v.contacted)}%)`})))):el('p',{textContent:'No chats yet.'}),
     el('h2',{textContent:'Outcomes'}),el('table',{},...Object.entries(m.outcomes).sort((a,b)=>b[1]-a[1]).map(([k,v])=>el('tr',{},el('td',{textContent:OUT[k]||(k==='handoff'?'Needs a person':'Open')}),el('td',{textContent:v})))),
+    el('h2',{textContent:'Where deliveries fail'}),patternView(),
     el('p',{style:'color:var(--soft);font-size:13px;margin-top:16px',textContent:'Rescued means the TMS accepted a re-attempt, a new address or a prepaid switch. Whether the parcel was then delivered is not in this number.'}))}
+let pat=null;
+function patternView(){if(!pat)return el('p',{textContent:'Counting'});
+  return el('div',{},pat.groups.length?el('ol',{},...pat.groups.map(g=>el('li',{textContent:`${g.name}: ${REASON[g.reason]||g.reason} is ${g.share}% of failures, against ${g.usual}% elsewhere`},el('time',{textContent:`${g.count} of ${g.total} failures`})))):el('p',{textContent:'No city, brand or pincode has an unusual mix of failures.'}),
+    el('table',{},el('tr',{},...['Pincode','Failures','Most common'].map(x=>el('th',{textContent:x}))),...pat.pincodes.map(p=>el('tr',{},el('td',{textContent:p.pincode}),el('td',{textContent:p.total}),el('td',{textContent:REASON[p.top]||p.top})))))}
+const loadPatterns=()=>api('patterns').then(p=>{pat=p;if(!current)drawSummary()}).catch(()=>{});
 async function loadList(){
   const p=new URLSearchParams();for(const k of ['q','status','reason','lang','brand','source'])if($(k).value)p.set(k,$(k).value);
   const {conversations}=await api('conversations?'+p);
@@ -100,7 +106,7 @@ function story(e){const d=JSON.parse(e.detail),a=ACT[d.action]||d.action;
   return {ndr_received:`Delivery failed: ${d.remark}`,conversation_started:`Chat started in ${LANG[d.lang]}`,message_agent:'Agent wrote',message_customer:'Customer wrote',message_ops:'Desk wrote',
     customer_confirmed:`Customer confirmed: ${(d.summary||[]).join('; ')}`,write_requested:`Sending ${a} to TMS${vals?': '+vals:''}`,write_done:`TMS saved the ${a}${d.reconciled?' (checked after a lost response)':''}`,
     write_waiting:`TMS did not answer for the ${a}, will retry`,write_rejected:`TMS refused the ${a}: ${d.message}`,pincode_checked:`Pincode ${d.pincode} ${d.serviceable?'is served':'is not served'}`,pincode_check_failed:'Pincode check did not answer',
-    handed_to_desk:`Passed to desk: ${d.reason}`,closed_politely:'Closed politely',reminder_sent:'Reminder sent',opted_out:'Customer opted out',not_contacted_opted_out:'Not contacted, opted out earlier',human_took_over:'Desk took over',handed_back_to_agent:'Handed back to agent',desk_action:`Desk asked for ${a}`,model_labelled:`Model read it as: ${(d.intent||'').replaceAll('_',' ')}`}[e.kind]||e.kind}
+    handed_to_desk:`Passed to desk: ${d.reason}`,closed_politely:'Closed politely',reminder_sent:'Reminder sent',voice_call_ringing:'Calling the customer',voice_call_answered:'Customer answered the call',voice_call_declined:'Customer declined the call',voice_call_missed:'Call not answered',voice_call_ended:'Call ended',opted_out:'Customer opted out',not_contacted_opted_out:'Not contacted, opted out earlier',human_took_over:'Desk took over',handed_back_to_agent:'Handed back to agent',desk_action:`Desk asked for ${a}`,model_labelled:`Model read it as: ${(d.intent||'').replaceAll('_',' ')}`}[e.kind]||e.kind}
 async function open(id,quiet){
   const d=await api('conversations/'+id);if(quiet&&current!==id)return;const c=d.conversation,s=d.shipment;current=id;
   const key=id+d.messages.length+d.events.length+c.mode+c.status;if(quiet&&key===drawn)return;drawn=key;
@@ -109,7 +115,7 @@ async function open(id,quiet){
   $('reply').hidden=!human||out;
   const act=(label,path,cls)=>el('button',{textContent:label,className:cls||'',onclick:async e=>{e.target.disabled=true;try{await api(`conversations/${id}/${path}`,{});await refresh()}catch(x){toast(x.message)}e.target.disabled=false}});
   $('head').replaceChildren(el('div',{},el('b',{textContent:`${s.name}, ${s.brand}`}),el('small',{textContent:c.handoff_reason?`Needs a person: ${c.handoff_reason}`:`${s.awb}, attempt ${s.attempt_no}`})),tag(c),
-    c.status==='active'&&!human?act(c.reminded_at?'Skip wait: hand to desk':'Skip wait: send reminder','skip-wait'):'',out?'':human?act('Hand back to agent','handback'):act('Take over','takeover','main'));
+    c.status==='active'&&!human?act(({reminder:'Skip wait: send reminder',call:'Skip wait: ring customer',desk:'Skip wait: hand to desk'})[c.next_step],'skip-wait'):'',out?'':human?act('Hand back to agent','handback'):act('Take over','takeover','main'));
   $('stream').replaceChildren(...d.messages.map(m=>el('div',{className:'bubble '+m.sender,textContent:m.text},el('time',{textContent:({agent:'Agent',ops:'Desk',customer:'Customer'})[m.sender]+', '+when(m.created_at)}))));
   $('stream').scrollTop=$('stream').scrollHeight;
   const send=async(action,payload,b)=>{b.disabled=true;toast('Sending to the TMS');try{const r=await api(`conversations/${id}/action`,{action,payload});toast(r.result==='pending'?'The TMS is slow. This will keep retrying.':'Saved in the TMS');await refresh()}catch(x){toast(x.message)}b.disabled=false};
@@ -132,5 +138,5 @@ let typing;$('q').oninput=()=>{clearTimeout(typing);typing=setTimeout(refresh,25
 for(const k of ['status','reason','lang','brand','source'])$(k).onchange=()=>refresh();
 async function refresh(){try{await Promise.all([loadMetrics(),loadList()]);if(current&&document.activeElement?.closest?.('.side')==null)await open(current,true)}catch(x){if(x.message!=='Sign in first')toast('Could not refresh: '+x.message)}}
 api('brands').then(b=>$('brand').append(...['Bewakoof','Bombay Shaving Co','boAt','Lenskart Lite','Mamaearth','Plum','Snitch','Sugar Cosmetics','The Souled Store','Wakefit'].map(x=>el('option',{textContent:x,value:x})))).catch(()=>{});
-refresh();setInterval(()=>{if(!document.hidden&&!$('login').open)refresh()},5000);
+refresh();loadPatterns();setInterval(loadPatterns,60000);setInterval(()=>{if(!document.hidden&&!$('login').open)refresh()},5000);
 </script></body></html>

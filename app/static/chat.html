@@ -10,6 +10,9 @@ header b{display:block;font-size:17px}header span{font-size:13px}
 .bubble.customer{align-self:flex-end;background:var(--out);border-color:transparent}
 form{display:flex;gap:8px;padding:10px;background:var(--card);border-top:1px solid var(--line)}
 form input{flex:1}
+#call{position:fixed;inset:0;margin:auto;width:100%;max-width:520px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center}
+#call h2{margin:0;font-size:24px}#call p{margin:0;min-height:72px;max-width:40ch;font-size:17px}#call .btns{display:flex;gap:12px}#call button{min-width:120px;min-height:48px}
+#call .end{background:var(--bad);border-color:var(--bad);color:#fff}[hidden]{display:none!important}
 .note{align-self:center;color:var(--soft);font-size:13px;text-align:center}
 </style></head><body>
 <main class="phone">
@@ -17,13 +20,40 @@ form input{flex:1}
 <div class="stream" id="stream" aria-live="polite"></div>
 <form id="form"><input id="text" autocomplete="off" maxlength="2000" placeholder="Type a message" aria-label="Message"><button class="main">Send</button></form>
 </main>
+<section id="call" role="dialog" aria-label="Voice call" hidden><h2>Dellivery is calling</h2><p id="said">About your delivery</p>
+<div class="btns"><button id="decline" class="end">Decline</button><button id="answer" class="main">Answer</button></div>
+<small id="hint" style="color:var(--soft)"></small></section>
 <script>
 const token=location.pathname.split('/').pop(),stream=document.getElementById('stream'),input=document.getElementById('text'),btn=document.querySelector('form button');
-let shown='';
+let shown='',lang='en',inCall=false,ear=null;
+const $=id=>document.getElementById(id),Ear=window.SpeechRecognition||window.webkitSpeechRecognition,VOICE={en:'en-IN',hinglish:'hi-IN',hi:'hi-IN',ta:'ta-IN'};
+function setCall(mode){$('answer').hidden=mode!=='ring';$('decline').textContent=mode==='ring'?'Decline':'Hang up';if(mode==='ring'){$('said').textContent='About your delivery';$('hint').textContent=''}}
+function speak(text){return new Promise(done=>{$('said').textContent=text;if(!window.speechSynthesis)return done();
+  const u=new SpeechSynthesisUtterance(text.replace(/[•"]/g,' ')),want=VOICE[lang];u.lang=want;const v=speechSynthesis.getVoices().find(v=>v.lang.replace('_','-')===want);if(v)u.voice=v;
+  const limit=setTimeout(done,3000+text.length*110);u.onend=u.onerror=()=>{clearTimeout(limit);done()};speechSynthesis.cancel();speechSynthesis.speak(u)})}
+function listen(){return new Promise(done=>{ear=new Ear();ear.lang=VOICE[lang];ear.interimResults=false;let heard='';
+  ear.onresult=e=>heard=e.results[0][0].transcript;ear.onerror=e=>{if(e.error==='not-allowed')heard=null};ear.onend=()=>done(heard);ear.start()})}
+async function callApi(action){const r=await fetch(`/api/chat/${token}/call`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});return r.json()}
+async function hangUp(action){inCall=false;$('call').hidden=true;try{ear&&ear.abort()}catch{}window.speechSynthesis&&speechSynthesis.cancel();draw(await callApi(action))}
+async function talk(){
+  inCall=true;setCall('live');const d=await callApi('answer');if(!d.say){inCall=false;$('call').hidden=true;return}
+  await speak(d.say);
+  if(!Ear){inCall=false;$('call').hidden=true;stream.append(note('This browser cannot listen. Please type your answer.'));return}
+  let quiet=0;
+  while(inCall){
+    $('hint').textContent='Listening';const heard=await listen();$('hint').textContent='';if(!inCall)return;
+    if(heard===null){$('call').hidden=true;inCall=false;stream.append(note('Microphone is off. Please type your answer.'));return}
+    if(!heard){if(++quiet>=3)return hangUp('end');continue}
+    quiet=0;$('said').textContent='You: '+heard;
+    const r=await fetch('/api/chat/'+token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:heard})}),x=await r.json();
+    const at=x.messages.findLastIndex(m=>m.sender==='customer'),reply=x.messages.slice(at+1).map(m=>m.text).join(' ');draw(x);
+    if(reply)await speak(reply);if(x.closed)return hangUp('end')}}
+
 const clock=s=>new Date(s*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
 function note(t){const n=document.createElement('div');n.className='note';n.textContent=t;return n}
 function draw(d){
   document.getElementById('sub').textContent=`${d.brand} order, ${d.awb}${d.human?'. You are chatting with our team':''}`;
+  lang=d.lang;if(d.call==='ringing'&&!inCall){$('call').hidden=false;setCall('ring')}else if(!d.call&&!inCall)$('call').hidden=true;
   const key=d.messages.length+'|'+d.closed;if(key===shown)return;shown=key;
   stream.replaceChildren(...d.messages.map(m=>{const b=document.createElement('div');b.className='bubble '+m.sender;b.textContent=m.text;const t=document.createElement('time');t.textContent=(m.sender==='ops'?'Team, ':'')+clock(m.created_at);b.append(t);return b}));
   if(d.closed)stream.append(note('You have opted out. No more messages will be sent.'));
@@ -38,5 +68,6 @@ document.getElementById('form').onsubmit=async e=>{
   catch{wait.textContent='Not sent. Please try again.';mine.remove();input.value=text}
   btn.disabled=false;input.focus();
 };
+$('answer').onclick=talk;$('decline').onclick=()=>hangUp(inCall?'end':'decline');
 load();setInterval(()=>{if(!btn.disabled&&!document.hidden)load()},4000);
 </script></body></html>

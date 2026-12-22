@@ -34,6 +34,9 @@ class Settings:
 
         self.reminder_after_min = _int("REMINDER_AFTER_MIN", 45)
         self.handoff_after_min = _int("HANDOFF_AFTER_MIN", 45)
+        # After the reminder, ring the customer once before the desk takes over.
+        self.voice_enabled = _flag("VOICE_ENABLED", True)
+        self.call_rings_s = _int("CALL_RINGS_S", 60)
         self.quiet_from = _int("QUIET_FROM_HOUR", 21)
         self.quiet_to = _int("QUIET_TO_HOUR", 8)
 

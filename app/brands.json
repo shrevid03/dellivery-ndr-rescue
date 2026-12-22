@@ -1,5 +1,5 @@
 {
-  "default": {"tone": "warm", "languages": ["en", "hinglish", "hi", "ta"], "actions": ["reattempt", "address", "prepaid", "rto"]},
+  "default": {"tone": "warm", "languages": ["en", "hinglish", "hi", "ta"], "actions": ["reattempt", "address", "prepaid", "rto"], "voice": true},
   "boAt": {"tone": "casual"},
   "Snitch": {"tone": "casual"},
   "Bewakoof": {"tone": "casual"},

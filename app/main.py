@@ -21,6 +21,7 @@ from .config import settings
 from .db import DB
 from .masking import mask_phone, setup_logging
 from .nlu import VALID_PIN
+from .patterns import find_patterns
 from .service import Service
 from .tms import TMSError, TMSRejected
 from .worker import Worker
@@ -126,7 +127,8 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     def chat_read(token: str):
         conv = by_token(token)
         ship = service.shipment(conv["shipment_id"])
-        return {"brand": ship["brand"], "awb": ship["awb"], "lang": conv["lang"], "closed": conv["status"] == "opted_out",
+        call = (conv["state"].get("call") or {}).get("status")
+        return {"call": call if call in ("ringing", "answered") else None, "brand": ship["brand"], "awb": ship["awb"], "lang": conv["lang"], "closed": conv["status"] == "opted_out",
                 "human": conv["mode"] == "human", "messages": service.messages(conv["id"])}
 
     @app.post("/api/chat/{token}")
@@ -135,6 +137,12 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         if body.text.strip():
             agent.receive(conv["id"], body.text.strip())
         return chat_read(token)
+
+    @app.post("/api/chat/{token}/call")
+    def chat_call(token: str, body: Action):
+        if body.action not in ("answer", "decline", "end"):
+            raise HTTPException(422, "Unknown action")
+        return {"say": agent.call_action(by_token(token)["id"], body.action), **chat_read(token)}
 
     # ---------------------------------------------------------------- webhook
 
@@ -204,7 +212,10 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         ship = service.shipment(conv["shipment_id"])
         ship["phone"] = mask_phone(ship["phone"])
         ship.pop("phone_hash")
-        conv.pop("state")
+        call = (conv.pop("state").get("call") or {}).get("status")
+        conv["call"] = call
+        conv["next_step"] = ("reminder" if not conv["reminded_at"] else "call" if not call and settings.voice_enabled
+                             and all_brands().get(ship["brand"], all_brands()["default"])["voice"] and not conv["first_reply_at"] else "desk")
         events = service.db.all("SELECT id, kind, detail, created_at FROM events WHERE shipment_id = ? ORDER BY id", (ship["id"],))
         writes = service.db.all("SELECT action, payload, status, tries, error, updated_at FROM writes WHERE shipment_id = ? ORDER BY id", (ship["id"],))
         return {"conversation": conv, "shipment": ship, "messages": service.messages(cid), "events": events, "writes": writes}
@@ -288,11 +299,15 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     @app.post("/api/console/conversations/{cid}/skip-wait", dependencies=ops)
     def skip_wait(cid: str):
         """For demos: act now as if the customer had stayed silent."""
-        conv, _ = with_conv(cid)
+        conv, ship = with_conv(cid)
         if not conv["reminded_at"]:
             return {"did": "reminder" if agent.remind(cid) else "nothing"}
-        agent.give_up(cid)
-        return {"did": "handoff"}
+        did = "call" if agent.can_call(conv, ship) else "handoff"
+        if (conv["state"].get("call") or {}).get("status") == "ringing":
+            agent.call_action(cid, "decline")
+        else:
+            agent.give_up(cid)
+        return {"did": did}
 
     @app.post("/api/console/demo", dependencies=ops)
     def run_demo():
@@ -332,6 +347,11 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
                 "needs_human": sum(r["status"] == "handoff" for r in contacted), "opted_out": sum(r["status"] == "opted_out" for r in contacted),
                 "cost_inr": round(cost, 2), "cost_per_rescue_inr": round(cost / len(rescued), 2) if rescued else None,
                 "by_reason": reasons, "outcomes": outcomes, "pending_writes": waiting, "poll": worker.status}
+
+    @app.get("/api/console/patterns", dependencies=ops)
+    def patterns():
+        tenant = service.main_tenant()
+        return find_patterns(service.db, tenant["id"]) if tenant else {"groups": [], "pincodes": []}
 
     @app.get("/api/console/brands", dependencies=ops)
     def brands():

@@ -7,6 +7,7 @@ import re
 from datetime import date, timedelta
 
 from . import clock, llm
+from .config import settings
 from .brands import brand_config
 from .masking import mask
 from .nlu import PIN_CITY, Address, Parsed, When, norm, parse
@@ -655,6 +656,44 @@ class Agent:
         if label.language and not p.lang and label.language in brand_config(ship["brand"])["languages"]:
             self.s.set_conv(conv, lang=label.language)
 
+    # ------------------------------------------------------------ voice: the same agent, spoken
+
+    def set_call(self, conv: dict, status: str) -> None:
+        conv["state"]["call"] = {"status": status, "at": clock.ts()}
+        self.s.set_conv(conv, state=conv["state"])
+        self.s.event(self.s.shipment(conv["shipment_id"]), f"voice_call_{status}", conv["id"])
+
+    def call_action(self, cid: str, action: str) -> str | None:
+        """answer, decline or end. Returns what to say first when the call is answered."""
+        with self.s.lock("conv:" + cid):
+            conv = self.s.conv(cid)
+            status = (conv["state"].get("call") or {}).get("status")
+            if action == "answer" and status == "ringing" and conv["status"] != "opted_out":
+                self.set_call(conv, "answered")
+                return self.opener(self.s.shipment(conv["shipment_id"]), conv["lang"])
+            if action == "decline" and status == "ringing":
+                self.set_call(conv, "declined")
+            elif action == "end" and status == "answered":
+                self.set_call(conv, "ended")
+            else:
+                return None
+        self.give_up(cid)  # a call that settled nothing goes to the desk
+        return None
+
+    def end_stale_calls(self) -> None:
+        for row in self.s.db.all("SELECT id FROM conversations WHERE status = 'active' AND state LIKE ?", ('%"call": {"status": "%',)):
+            with self.s.lock("conv:" + row["id"]):
+                conv = self.s.conv(row["id"])
+                call = conv["state"].get("call") or {}
+                quiet_since = max(call.get("at", 0), conv["last_in_at"] or 0)
+                if call.get("status") == "ringing" and clock.ts() - call["at"] > settings.call_rings_s:
+                    self.set_call(conv, "missed")
+                elif call.get("status") == "answered" and clock.ts() - quiet_since > 600:
+                    self.set_call(conv, "ended")
+                else:
+                    continue
+            self.give_up(row["id"])
+
     # ------------------------------------------------------------ silence
 
     def remind(self, cid: str) -> bool:
@@ -669,9 +708,21 @@ class Agent:
             self.s.add_message(conv, ship, "agent", text.strip())
             return True
 
+    def can_call(self, conv: dict, ship: dict) -> bool:
+        return (settings.voice_enabled and brand_config(ship["brand"])["voice"] and not conv["first_reply_at"]
+                and not conv["state"].get("call") and not self.s.is_opted_out(ship))
+
     def give_up(self, cid: str) -> None:
+        """The reminder went unanswered: ring once if we may, otherwise hand over to the desk."""
         with self.s.lock("conv:" + cid):
             conv = self.s.conv(cid)
+            call = conv["state"].get("call") or {}
+            if call.get("status") in ("ringing", "answered"):
+                return
+            if (conv["status"] == "active" and conv["mode"] == "agent" and conv["reminded_at"]
+                    and self.can_call(conv, self.s.shipment(conv["shipment_id"]))):
+                self.set_call(conv, "ringing")
+                return
             if conv["status"] == "active" and conv["mode"] == "agent" and conv["reminded_at"]:
                 never = not conv["first_reply_at"]
                 reason = "no reply after one reminder" if never else "stopped replying"

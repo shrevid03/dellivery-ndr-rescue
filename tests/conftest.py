@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 
 import pytest
@@ -16,12 +17,27 @@ def monday_morning():
     clock.freeze(None)
 
 
+def fresh_db() -> DB:
+    """In-memory SQLite, or a wiped Postgres when TEST_DATABASE_URL is set."""
+    global _pg
+    url = os.getenv("TEST_DATABASE_URL")
+    if not url:
+        return DB("sqlite:///:memory:")
+    _pg = _pg or DB(url)
+    for table in ("tenants", "shipments", "conversations", "messages", "events", "writes", "optouts"):
+        _pg.run(f"DELETE FROM {table}")
+    return _pg
+
+
+_pg = None
+
+
 class World:
     """An agent, a TMS and a customer, wired together."""
 
     def __init__(self, **tms_options):
         self.tms = MockTMS(**tms_options)
-        self.s = Service(DB("sqlite:///:memory:"), self.tms.client_factory)
+        self.s = Service(fresh_db(), self.tms.client_factory)
         self.agent = Agent(self.s)
         self.tenant = self.s.tenant("key", "main")
 

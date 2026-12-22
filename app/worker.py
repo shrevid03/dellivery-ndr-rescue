@@ -57,12 +57,15 @@ class Worker:
 
     def chase_silence(self) -> None:
         now = clock.ts()
+        self.agent.end_stale_calls()
         if not self.quiet_hours():
             # Our message was the last one, and it has been long enough.
             for row in self.s.db.all(
                     "SELECT id FROM conversations WHERE status = 'active' AND mode = 'agent' AND reminded_at IS NULL AND last_out_at < ? "
                     "AND (last_in_at IS NULL OR last_in_at <= last_out_at) LIMIT 50", (now - settings.reminder_after_min * 60,)):
                 self.agent.remind(row["id"])
+        if self.quiet_hours():
+            return  # no reminders and no phone calls at night
         for row in self.s.db.all(
                 "SELECT id FROM conversations WHERE status = 'active' AND mode = 'agent' AND reminded_at < ? "
                 "AND (last_in_at IS NULL OR last_in_at < ?) LIMIT 50",

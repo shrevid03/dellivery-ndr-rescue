@@ -60,6 +60,7 @@ def check(w: World, gold: dict, today: date) -> str | None:
         w.agent.remind(w.cid)
         w.agent.remind(w.cid)
         w.agent.give_up(w.cid)
+        w.agent.call_action(w.cid, "decline")
         sent = [m for m in w.s.messages(w.cid) if m["sender"] == "agent"]
         if len(sent) != 2 or w.conv["status"] != "handoff":
             return f"{len(sent)} messages, status {w.conv['status']}"

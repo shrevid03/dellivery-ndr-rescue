@@ -119,6 +119,34 @@ def test_one_reminder_then_the_desk(world):
         worker.chase_silence()
     assert len(world.s.messages(world.cid)) == 2
     assert world.conv["status"] == "handoff" and world.conv["outcome"] == "no_reply"
+    calls = [e["kind"] for e in world.s.db.all("SELECT kind FROM events WHERE kind LIKE 'voice%' ORDER BY id")]
+    assert calls == ["voice_call_ringing", "voice_call_missed"]
+
+
+def test_an_answered_call_books_through_the_same_agent(world):
+    world.chat(lang="hi")
+    world.agent.remind(world.cid)
+    world.agent.give_up(world.cid)
+    assert "Dellivery" in world.agent.call_action(world.cid, "answer")
+    world.say("कल शाम को आ जाइए")
+    world.say("हाँ")
+    world.agent.call_action(world.cid, "end")
+    assert len(world.ship["reattempts"]) == 1 and world.conv["status"] == "resolved"
+
+
+def test_no_call_after_a_reply_or_an_opt_out(world):
+    world.chat("hmm let me check")
+    world.agent.remind(world.cid)
+    world.agent.give_up(world.cid)
+    assert world.conv["status"] == "handoff" and "call" not in world.conv["state"]
+
+
+def test_a_declined_call_goes_to_the_desk(world):
+    world.chat()
+    world.agent.remind(world.cid)
+    world.agent.give_up(world.cid)
+    world.agent.call_action(world.cid, "decline")
+    assert world.conv["status"] == "handoff"
 
 
 def test_no_reminder_at_night(world):
@@ -138,7 +166,7 @@ def test_human_takeover_silences_the_agent_but_not_stop(world):
 
 
 def test_brand_that_does_not_allow_prepaid(world, monkeypatch):
-    monkeypatch.setattr("app.agent.brand_config", lambda b: {"tone": "warm", "languages": ["en"], "actions": ["reattempt"]})
+    monkeypatch.setattr("app.agent.brand_config", lambda b: {"tone": "warm", "languages": ["en"], "actions": ["reattempt"], "voice": False})
     world.chat("can I pay online?", reason="COD_NOT_READY")
     assert world.ship["payment_mode"] == "COD" and world.conv["status"] == "handoff"
 
@@ -148,3 +176,20 @@ def test_timeline_tells_the_whole_story(world):
     kinds = [e["kind"] for e in world.s.db.all("SELECT kind FROM events ORDER BY id")]
     assert kinds == ["ndr_received", "conversation_started", "message_agent", "message_customer", "pincode_checked", "message_agent",
                      "message_customer", "customer_confirmed", "write_requested", "write_done", "message_agent"]
+
+
+def test_patterns_flag_a_real_cluster_and_ignore_noise(world):
+    import random
+    from app.patterns import find_patterns
+    rng = random.Random(3)
+    for i in range(600):
+        ndr = world.tms.add(f"P{i}", reason=rng.choice(["ADDRESS_ISSUE", "CUSTOMER_REFUSED", "COD_NOT_READY"]))
+        ndr["address"]["pincode"] = str(400001 + i % 20)
+        world.s.save_ndr(world.tenant["id"], ndr)
+    assert find_patterns(world.s.db, world.tenant["id"])["groups"] == []
+    for i in range(30):
+        ndr = world.tms.add(f"Q{i}", reason="CUSTOMER_NOT_REACHABLE")
+        ndr["address"]["pincode"] = "400001"
+        world.s.save_ndr(world.tenant["id"], ndr)
+    top = find_patterns(world.s.db, world.tenant["id"])["groups"][0]
+    assert (top["name"], top["reason"]) == ("400001", "CUSTOMER_NOT_REACHABLE")
