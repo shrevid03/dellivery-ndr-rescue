@@ -620,7 +620,7 @@ class Agent:
 
     def ask_model(self, conv: dict, ship: dict, st: dict, p: Parsed) -> None:
         # While we are collecting an address, free text may be one. It stays on our server.
-        if st.get("ask") in ("address", "line1", "landmark", "pincode") or len(norm(p.text)) < 3:
+        if st.get("ask") in ("address", "line1", "landmark", "pincode") or st["draft"].get("address") is not None or len(norm(p.text)) < 3:
             return
         known = [ship["phone"], ship["line1"], ship["landmark"], ship["pincode"], *ship["name"].split(),
                  *re.split(r"[,\s]+", ship["line1"])]

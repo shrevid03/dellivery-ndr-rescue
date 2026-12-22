@@ -564,7 +564,7 @@ class Parsed:
     def understood(self) -> bool:
         return bool(self.actionable or self.stop or self.abuse or self.promise or self.affirm or self.deny or self.want
                     or self.keep or self.info or self.later or self.greet or self.thanks or self.cash or self.no_prepaid
-                    or self.when.asap or self.when.any_slot or self.ask_lang or self.phone)
+                    or self.when.asap or self.when.any_slot or self.ask_lang)
 
 
 def parse(raw: str, today: date, expect: str | None = None) -> Parsed:

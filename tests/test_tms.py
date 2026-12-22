@@ -1,0 +1,90 @@
+import httpx
+import pytest
+
+from app.tms import RateLimiter, TMSClient, TMSRejected, TMSUnavailable
+from tests.mock_tms import MockTMS
+
+SLOT = {"date": "2026-12-22", "slot": "evening", "note": ""}
+
+
+def test_reads_every_page():
+    tms = MockTMS()
+    for i in range(123):
+        tms.add(f"A{i}")
+    assert len(list(tms.client_factory("k").iter_ndrs())) == 123
+    assert len([c for c in tms.calls if c[1] == "/v1/ndr"]) == 3
+
+
+def test_retries_500_then_works():
+    tms = MockTMS()
+    tms.add("A")
+    tms.fail_next = 4
+    tms.client_factory("k").write("reattempt", "A", SLOT, "key-1")
+    assert len(tms.ships["A"]["reattempts"]) == 1
+
+
+def test_lost_response_books_once():
+    tms = MockTMS()
+    tms.add("A")
+    tms.lose_next = 3
+    tms.client_factory("k").write("reattempt", "A", SLOT, "key-1")
+    assert len(tms.ships["A"]["reattempts"]) == 1
+
+
+def test_lost_response_when_the_tms_does_not_replay_keys():
+    """If the retry comes back as "already scheduled", the shipment is checked and our write is found."""
+    tms = MockTMS(dedupe=False)
+    tms.add("A")
+    tms.lose_next = 1
+    assert tms.client_factory("k").write("reattempt", "A", SLOT, "key-1") == {"reconciled": True}
+    assert len(tms.ships["A"]["reattempts"]) == 1
+
+
+def test_a_clean_refusal_is_not_retried():
+    tms = MockTMS()
+    tms.add("A")
+    with pytest.raises(TMSRejected) as err:
+        tms.client_factory("k").write("reattempt", "A", {**SLOT, "date": "2026-12-27"}, "key-1")
+    assert err.value.status == 422
+    assert len(tms.calls) == 1
+
+
+def test_gives_up_within_its_time_budget():
+    tms = MockTMS(p_500=1.0)
+    with pytest.raises(TMSUnavailable):
+        tms.client_factory("k").shipment("A")
+    assert 20 < tms.t <= 41
+
+
+def test_waits_as_long_as_retry_after_says():
+    tms, waits = MockTMS(), []
+    replies = [httpx.Response(429, headers={"Retry-After": "7"}), httpx.Response(200, json={"ok": 1})]
+    client = TMSClient("k", base_url="http://t", transport=httpx.MockTransport(lambda r: replies.pop(0)),
+                       sleep=lambda s: (waits.append(s), tms.sleep(s)), monotonic=lambda: tms.t, limiter=RateLimiter(100, monotonic=lambda: tms.t))
+    client.shipment("A")
+    assert sum(waits) == pytest.approx(7, abs=0.1)
+
+
+def test_never_more_than_the_limit_in_any_minute():
+    tms, stamps = MockTMS(), []
+    tms.add("A")
+    tms.client_per_min = 28
+    client = tms.client_factory("k")
+    real = tms.route
+    tms.route = lambda *a: (stamps.append(tms.t), real(*a))[1]
+    for _ in range(100):
+        client.request("GET", "/v1/shipments/A", budget_s=1000)
+    assert all(sum(s <= x < s + 60 for x in stamps) <= 28 for s in stamps)
+
+
+def test_polling_leaves_room_for_customers():
+    t = [0.0]
+    limiter = RateLimiter(28, reserve=10, monotonic=lambda: t[0])
+    assert sum(limiter.wait_needed(background=True) == 0 for _ in range(28)) == 18
+    assert sum(limiter.wait_needed(background=False) == 0 for _ in range(28)) == 10
+
+
+def test_a_next_page_that_does_not_advance_stops():
+    client = TMSClient("k", base_url="http://t", transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"data": [{"awb": "A"}], "next_page": 1})), limiter=RateLimiter(100))
+    assert len(list(client.iter_ndrs())) == 1

@@ -12,7 +12,7 @@ T: dict[str, dict[str, str]] = {
     "greet_warm": {
         EN: "Hi {name}, this is Dellivery with your {brand} order ({item}, {amount}).",
         HG: "Hi {name}, main Dellivery se hoon, aapke {brand} order ({item}, {amount}) ke baare mein.",
-        HI: "नमस्ते {name}, मैं डेलिवरी (Dellivery) से हूँ, आपके {brand} ऑर्डर ({item}, {amount}) के बारे में।",
+        HI: "नमस्ते {name}, मैं Dellivery से हूँ, आपके {brand} ऑर्डर ({item}, {amount}) के बारे में।",
         TA: "வணக்கம் {name}, உங்கள் {brand} ஆர்டர் ({item}, {amount}) பற்றி Dellivery-இல் இருந்து பேசுகிறோம்."},
     "greet_casual": {
         EN: "Hey {name}! Dellivery here with your {brand} order ({item}, {amount}).",

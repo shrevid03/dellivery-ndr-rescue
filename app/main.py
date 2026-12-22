@@ -324,7 +324,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         for r in contacted:
             name = r["outcome"] or ("handoff" if r["status"] == "handoff" else "open")
             outcomes[name] = outcomes.get(name, 0) + 1
-        loaded = service.db.one("SELECT COUNT(*) AS n FROM shipments")["n"]
+        loaded = service.db.one("SELECT COUNT(*) AS n FROM shipments s JOIN tenants t ON t.id = s.tenant_id WHERE t.kind = 'main'")["n"]
         waiting = service.db.one("SELECT COUNT(*) AS n FROM writes WHERE status = 'pending'")["n"]
         return {"shipments": loaded, "contacted": len(contacted), "replied": sum(bool(r["first_reply_at"]) for r in contacted),
                 "resolved": len(resolved), "rescued": len(rescued), "rescued_pct": round(100 * len(rescued) / len(contacted), 1) if contacted else None,
