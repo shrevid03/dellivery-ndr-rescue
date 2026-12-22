@@ -79,6 +79,8 @@ class MockTMS:
         q = req.url.params
         if path == "/v1/sandbox/tenants":
             return 201, {"api_key": uuid.uuid4().hex}
+        if path == "/v1/sandbox/ndr":
+            return 201, self.add(f"TEST{len(self.ndrs)}", reason=body["reason_code"], lang=body.get("language"), name=body.get("customer_name", "Test"))
         if path == "/v1/ndr":
             if q.get("awb"):
                 return 200, {"data": [n for a, n in self.ndrs.items() if a == q["awb"]], "next_page": None}

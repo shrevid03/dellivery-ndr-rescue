@@ -43,7 +43,7 @@ What the 2,000 events show:
 - All five reason codes, in English, Hinglish, Hindi and Tamil.
 - Four outcomes written to the TMS: re-attempt, address, prepaid, RTO. Plus opt-out.
 - Every write is read back to the customer and needs a yes first.
-- One reminder, then the desk. Ops console with human takeover.
+- One reminder, one call, then the desk. Ops console with human takeover.
 - Brand settings: tone, languages, allowed actions.
 
 ## Out of scope, and why
@@ -55,7 +55,7 @@ What the 2,000 events show:
 | Persuading people who refuse | Ritu: "Don't fight" |
 | Collecting payment | The TMS sends the link |
 | Refund or damage claims | Brand policy. Goes to the desk |
-| Voice calls | A second channel, worth adding only if chat reach falls short |
+| Phone calls over a telephony line | The build has one spoken call in the web chat after an unanswered reminder. A real number needs a provider that Legal approves |
 
 ## Risks
 

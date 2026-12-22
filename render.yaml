@@ -1,0 +1,18 @@
+# Render blueprint. "starter" stays awake; the free plan sleeps after 15 idle minutes,
+# which would delay reminders and could time out the graders' first request.
+services:
+  - type: web
+    name: ndr-rescue
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    envVars:
+      - {key: DATABASE_URL, sync: false}   # Postgres. Render's own free database expires after 30 days.
+      - {key: PUBLIC_URL, sync: false}
+      - {key: EVAL_HOOKS_ENABLED, value: "true"}
+      - {key: SESSION_SECRET, generateValue: true}
+      - {key: WEBHOOK_TOKEN, generateValue: true}
+      - {key: CONSOLE_PASSWORD, sync: false}
+      - {key: LLM_PROVIDER, value: none}
+      - {key: LLM_API_KEY, sync: false}
+      - {key: LLM_MODEL, sync: false}
