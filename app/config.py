@@ -25,7 +25,7 @@ class Settings:
         self.eval_hooks = _flag("EVAL_HOOKS_ENABLED")
         self.console_password = os.getenv("CONSOLE_PASSWORD", "")
         self.session_secret = os.getenv("SESSION_SECRET", "")
-        self.public_url = os.getenv("PUBLIC_URL", "").rstrip("/")
+        self.public_url = (os.getenv("PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").rstrip("/")
         self.webhook_token = os.getenv("WEBHOOK_TOKEN", "")
 
         self.poll_enabled = _flag("POLL_ENABLED", True)

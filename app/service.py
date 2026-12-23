@@ -80,14 +80,22 @@ class Service:
 
     # ---- opt-out
 
+    def opt_out_key(self, ship: dict) -> str:
+        """The phone, so STOP also covers later failures. Every NDR the sandbox makes for testing
+        has the same phone, so under a test-hook key each shipment counts as its own customer."""
+        kind = self.db.one("SELECT kind FROM tenants WHERE id = ?", (ship["tenant_id"],))
+        return "shipment:" + ship["id"] if kind and kind["kind"] == "eval" else ship["phone_hash"]
+
     def is_opted_out(self, ship: dict) -> bool:
-        return bool(ship["phone_hash"] and self.db.one(
-            "SELECT 1 AS x FROM optouts WHERE tenant_id = ? AND phone_hash = ?", (ship["tenant_id"], ship["phone_hash"])))
+        key = self.opt_out_key(ship)
+        return bool(key and self.db.one(
+            "SELECT 1 AS x FROM optouts WHERE tenant_id = ? AND phone_hash = ?", (ship["tenant_id"], key)))
 
     def opt_out(self, conv: dict, ship: dict) -> None:
         # Our own block comes first, so a TMS outage can never lead to another message.
-        if ship["phone_hash"]:
-            self.db.insert("optouts", {"tenant_id": ship["tenant_id"], "phone_hash": ship["phone_hash"],
+        key = self.opt_out_key(ship)
+        if key:
+            self.db.insert("optouts", {"tenant_id": ship["tenant_id"], "phone_hash": key,
                                        "created_at": clock.ts()}, ignore=True)
         self.set_conv(conv, status="opted_out", outcome="opt_out", resolved_at=clock.ts(), handoff_reason=None)
         self.event(ship, "opted_out", conv["id"])

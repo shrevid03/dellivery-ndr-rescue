@@ -99,3 +99,24 @@ def test_a_full_rate_limit_window_is_waited_out():
         client.shipment("A")
     client.write("reattempt", "A", SLOT, "key-1", budget_s=5)
     assert len(tms.ships["A"]["reattempts"]) == 1 and tms.t >= 60
+
+
+@pytest.mark.parametrize("action, payload", [
+    ("reattempt", SLOT), ("address", {"line1": "12 MG Road", "landmark": "", "city": "Mumbai", "pincode": "400021"}),
+    ("prepaid", {"mode": "prepaid"}), ("rto", {"reason": "refused"}), ("opt_out", {})])
+def test_landed_is_true_only_after_the_write(action, payload):
+    tms = MockTMS()
+    tms.add("A")
+    client = tms.client_factory("k")
+    assert client.landed(action, "A", payload) is False
+    client.write(action, "A", payload, "key-1")
+    assert client.landed(action, "A", payload) is True
+
+
+def test_an_older_slot_in_the_timeline_does_not_count_as_landed():
+    tms = MockTMS()
+    tms.add("A")
+    client = tms.client_factory("k")
+    client.write("reattempt", "A", SLOT, "key-1")
+    client.write("reattempt", "A", {**SLOT, "slot": "morning"}, "key-2")
+    assert client.landed("reattempt", "A", SLOT) is False

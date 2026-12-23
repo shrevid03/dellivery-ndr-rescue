@@ -6,7 +6,6 @@ changes for that write, and an error after an unclear attempt is checked against
 shipment before it is believed.
 """
 import collections
-import json
 import logging
 import random
 import re
@@ -83,11 +82,6 @@ def limiter_for(key: str) -> RateLimiter:
         if key not in _limiters:
             _limiters[key] = RateLimiter(settings.tms_rate_per_min)
         return _limiters[key]
-
-
-def _contains(blob, *needles: str) -> bool:
-    text = json.dumps(blob, ensure_ascii=False).lower()
-    return all(str(n).lower() in text for n in needles if n)
 
 
 class TMSClient:
@@ -243,15 +237,19 @@ class TMSClient:
             ship = self.shipment(awb)
         except TMSError:
             return False
+        # Read the exact fields. The record always has an "opted_out" field and a timeline of
+        # older bookings, so searching its whole text would find writes that never happened.
         if action == "reattempt":
-            return _contains(ship, payload["date"], payload["slot"])
+            booked = ship.get("next_attempt") or {}
+            return booked.get("date") == payload["date"] and booked.get("slot") == payload["slot"]
         if action == "address":
-            return _contains(ship, payload["line1"], payload["pincode"])
+            saved = ship.get("address") or {}
+            return saved.get("line1") == payload["line1"] and str(saved.get("pincode")) == payload["pincode"]
         if action == "prepaid":
-            return _contains(ship, "prepaid")
+            return str(ship.get("payment_mode") or "").upper().startswith("PREPAID")
         if action == "rto":
-            return _contains(ship, "rto")
-        return _contains(ship, "opt")
+            return str(ship.get("status") or "").upper().startswith("RTO")
+        return ship.get("opted_out") is True
 
     # ---- sandbox helpers
 

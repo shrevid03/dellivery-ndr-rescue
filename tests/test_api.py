@@ -37,6 +37,18 @@ def test_hooks_with_a_tms_that_loses_responses(web):
     assert len(web.tms.ships["AWB1"]["reattempts"]) == 1
 
 
+def test_stop_on_one_test_shipment_does_not_silence_the_next(web):
+    """The sandbox gives every test NDR the same phone, so graders' shipments must not share an opt-out."""
+    web.tms.add("T1", phone="9811111111")
+    web.tms.add("T2", phone="9811111111")
+    url = f"/api/eval/conversations/{start(web, 'T1').json()['conversation_id']}/messages"
+    assert web.http.post(url, json={"text": "STOP"}).json()["messages"]
+    assert web.http.post(url, json={"text": "tomorrow evening"}).json()["messages"] == []
+    assert start(web, "T1").json()["messages"] == []
+    assert start(web, "T2").json()["messages"]
+    assert web.tms.ships["T1"]["opt_outs"] == 1 and web.tms.ships["T2"]["opt_outs"] == 0
+
+
 def test_hook_errors(web, monkeypatch):
     assert start(web, "NOPE").status_code == 404
     assert web.http.post("/api/eval/conversations/x/messages", json={"text": "hi"}).status_code == 404

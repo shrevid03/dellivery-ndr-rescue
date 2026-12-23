@@ -87,4 +87,4 @@ def test_stop_counts_even_if_the_tms_is_down(make_world):
 
 
 def test_console_hides_phone_numbers():
-    assert masking.mask_phone("9167021521") == "91xxxxxx21"
+    assert masking.mask_phone("9811111121") == "98xxxxxx21"

@@ -95,17 +95,17 @@ class MockTMS:
             return 404, {"error": "not found"}
         ship, action = self.ships[m[1]], m[2]
         if req.method == "GET":
-            return 200, ship
+            return 200, self.record(m[1])
         if action == "reattempt":
             d, today = date.fromisoformat(body["date"]), clock.now().date()
             if d.weekday() == 6 or not today <= d <= today + timedelta(days=3) or body["slot"] not in ("morning", "afternoon", "evening"):
-                return 422, {"error": "invalid date or slot"}
+                return 422, {"error": {"code": "BAD_DATE", "message": "date must be within 3 days and not a Sunday"}}
             if not self.dedupe and ship["reattempts"]:
                 return 409, {"error": "re-attempt already scheduled"}
             ship["reattempts"].append(body)
         elif action == "address":
             if body["pincode"] in self.bad_pins:
-                return 422, {"error": "pincode not serviceable"}
+                return 422, {"error": {"code": "NOT_SERVICEABLE", "message": "We do not deliver to this pincode"}}
             ship["addresses"].append(body)
         elif action == "payment-mode":
             ship["payment_mode"] = body["mode"]
@@ -115,4 +115,16 @@ class MockTMS:
             ship["opt_outs"] += 1
         else:
             return 404, {"error": "not found"}
-        return 200, {"ok": True}
+        return 200, self.record(m[1])
+
+    def record(self, awb):
+        """The shipment in the same shape as the real sandbox returns it."""
+        ship, ndr = self.ships[awb], self.ndrs[awb]
+        last = ship["reattempts"][-1] if ship["reattempts"] else None
+        moved = ship["addresses"][-1] if ship["addresses"] else None
+        return {"awb": awb, "brand": ndr["brand"], "status": "RTO_CONFIRMED" if ship["rto"] else "REATTEMPT_SCHEDULED" if last else "NDR",
+                "payment_mode": "PREPAID_PENDING" if ship["payment_mode"] == "prepaid" else "COD", "cod_amount": ndr["cod_amount"],
+                "address": moved or ndr["address"], "next_attempt": {"date": last["date"], "slot": last["slot"]} if last else None,
+                "opted_out": ship["opt_outs"] > 0,
+                "timeline": [{"event": "DELIVERY_FAILED", "detail": ndr["reason_code"]}]
+                + [{"event": "REATTEMPT_SCHEDULED", "detail": f"{r['date']} {r['slot']}: {r.get('note', '')}"} for r in ship["reattempts"]]}

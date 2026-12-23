@@ -97,7 +97,17 @@ def main() -> int:
         ok = all(w in text.lower() if w in ("rto", "prepaid") else w in text for w in want or ())
         failed += not ok
         print("PASS" if ok else "FAIL", reason, turns, "\n   reply:", reply, "\n   tms:", json.dumps({k: v for k, v in record.items() if k not in ("customer", "address", "items")}, ensure_ascii=False)[:900])
-    print(f"\n{len(plan) - failed} of {len(plan)} passed")
+    # Every NDR the sandbox makes for testing has the same phone. A STOP on one must not silence the next.
+    said = []
+    for ndr, text in ((made[0], "STOP"), (made[1], f"{day} evening")):
+        start = web.post("/api/eval/conversations", json={"awb": ndr["awb"], "tms_api_key": key}).json()
+        said.append(web.post(f"/api/eval/conversations/{start['conversation_id']}/messages", json={"text": text}).json()["messages"])
+    flags = [tms.shipment(n["awb"]).get("opted_out") for n in made]
+    ok = all(said) and flags == [True, False]
+    failed += not ok
+    print("PASS" if ok else "FAIL", "STOP on one test NDR, then a chat on the next\n   replies:", said, "\n   opted_out:", flags)
+    total = len(plan) + 1
+    print(f"\n{total - failed} of {total} passed")
     return int(failed > 0)
 
 
