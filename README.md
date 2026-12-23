@@ -62,14 +62,14 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 
 ## Tests and results
 
-| Check | Command | Result on the local stand-in TMS |
+| Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
-| Unit and API tests | `python -m pytest` | 224 pass, on SQLite and Postgres |
+| Unit and API tests | `python -m pytest` | 231 pass, on SQLite and Postgres |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |
 | Digital twin of a pilot day | `python -m evals.twin` | No double bookings in 4 scenarios |
-| Real TMS sandbox | `python scripts/live_check.py` | See the "live check" workflow |
+| Real TMS sandbox | `python scripts/live_check.py` | 12 of 12 against the hosted sandbox on 23 Dec 2026, also run nightly by the "live check" workflow |
 
 **How to read these.** "Right" means the TMS ends up with exactly the expected write, once. The 300 samples contain only 136 different chats, and the rules were written with them in view, so 100% there shows coverage and not how the agent does on new wording. The harder and red-team chats were written for this repo and used to fix bugs, so they guard against regressions. The honest number will come from real customers.
 
@@ -94,6 +94,7 @@ The rescue rate only reflects how often we assumed customers would answer (`BEHA
 - The model can only pick a label from a fixed list. Its answer still needs the customer's yes.
 - A test reads every sentence the agent can say and fails if one offers a refund, discount or free delivery.
 - After STOP the customer gets one confirmation and nothing more, including for later failures on the same phone.
+- One exception, for test-hook keys only: STOP covers that shipment and not the phone, because every NDR the sandbox creates for testing has the same phone number.
 
 ## Brand settings
 
@@ -101,7 +102,7 @@ The rescue rate only reflects how often we assumed customers would answer (`BEHA
 
 ## Deploy
 
-One container, one process: the rate limiter and chat locks live in memory. `render.yaml` works on Render, and the Dockerfile on any container host. Use Postgres (`DATABASE_URL`) unless the disk is permanent, or opt-outs are lost on restart.
+One container, one process: the rate limiter and chat locks live in memory. On Render, [open the Blueprint](https://render.com/deploy?repo=https://github.com/shrevid03/dellivery-ndr-rescue): it sets up the service and a Postgres database, with nothing to fill in. The Dockerfile works on any other container host. Use Postgres (`DATABASE_URL`) unless the disk is permanent, or opt-outs are lost on restart.
 
 ## Known limits
 

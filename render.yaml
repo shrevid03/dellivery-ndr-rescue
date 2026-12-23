@@ -1,18 +1,24 @@
-# Render blueprint. "starter" stays awake; the free plan sleeps after 15 idle minutes,
-# which would delay reminders and could time out the graders' first request.
+# Render Blueprint: one web service and one Postgres database, about $13.30 a month (Dec 2026).
+# The free plans do not fit: a free service sleeps after 15 idle minutes, which delays reminders
+# and can time out a first request, and a free database expires after 30 days.
 services:
   - type: web
     name: ndr-rescue
     runtime: docker
-    plan: starter
+    plan: 0.5c-512mb
+    region: singapore
     healthCheckPath: /healthz
     envVars:
-      - {key: DATABASE_URL, sync: false}   # Postgres. Render's own free database expires after 30 days.
-      - {key: PUBLIC_URL, sync: false}
+      - key: DATABASE_URL
+        fromDatabase: {name: ndr-rescue-db, property: connectionString}
       - {key: EVAL_HOOKS_ENABLED, value: "true"}
       - {key: SESSION_SECRET, generateValue: true}
       - {key: WEBHOOK_TOKEN, generateValue: true}
-      - {key: CONSOLE_PASSWORD, sync: false}
-      - {key: LLM_PROVIDER, value: none}
-      - {key: LLM_API_KEY, sync: false}
-      - {key: LLM_MODEL, sync: false}
+      # Optional, added by hand under Environment: CONSOLE_PASSWORD to lock the console, and
+      # LLM_PROVIDER, LLM_API_KEY and LLM_MODEL for the model. PUBLIC_URL is only for a custom domain.
+databases:
+  - name: ndr-rescue-db
+    plan: 0.1c-256mb
+    region: singapore
+    diskSizeGB: 1
+    ipAllowList: []  # reachable only from the service
