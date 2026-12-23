@@ -212,3 +212,19 @@ def test_polling_contacts_new_failures_and_skips_closed_ones(world, monkeypatch)
     monkeypatch.setattr(settings, "auto_contact_limit", 10)
     worker.poll()
     assert world.s.db.one("SELECT COUNT(*) AS n FROM conversations")["n"] == 2
+
+
+def test_a_fresh_start_contacts_people_before_every_page_is_read(world, monkeypatch):
+    from app.config import settings
+    from app.worker import Worker
+    monkeypatch.setattr(settings, "tms_api_key", "key")
+    for i in range(420):
+        world.tms.add(f"N{i}")
+    worker, seen_at = Worker(world.agent), []
+    real = worker.contact_new
+    monkeypatch.setattr(worker, "contact_new", lambda *a, **k: (seen_at.append(world.s.db.one("SELECT COUNT(*) AS n FROM shipments")["n"]), real(*a, **k)))
+    worker.poll()
+    count = "SELECT COUNT(*) AS n FROM conversations"
+    assert seen_at == [200, 420] and world.s.db.one(count)["n"] == settings.auto_contact_limit
+    worker.poll()
+    assert world.s.db.one(count)["n"] == settings.auto_contact_limit

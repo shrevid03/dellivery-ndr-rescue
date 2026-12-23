@@ -8,6 +8,7 @@ from .config import settings
 from .tms import TMSClient, TMSError
 
 log = logging.getLogger("worker")
+FIRST_LOOK = 200
 
 
 class Worker:
@@ -91,6 +92,8 @@ class Worker:
                     count += 1
                     if count % 50 == 0:
                         self.status["seen"] = max(self.status["seen"], count)
+                    if count == FIRST_LOOK and not known:
+                        self.contact_new(tenant["id"], at_most=10)  # a fresh start should not wait for all 40 pages
                 # Gone from the open list means someone closed it, so we must not start a chat about it.
                 for ndr_id, row in known.items():
                     if ndr_id not in seen and row["tms_status"].lower() == "open":
@@ -112,10 +115,12 @@ class Worker:
         except TMSError as exc:  # polling covers us without it
             log.warning("webhook not registered: %s", exc)
 
-    def contact_new(self, tenant_id: str) -> None:
+    def contact_new(self, tenant_id: str, at_most: int | None = None) -> None:
         """Newest failures first: they are the ones we can still reach within 30 minutes."""
         started = self.s.db.one("SELECT COUNT(*) AS n FROM conversations WHERE tenant_id = ? AND source = 'live'", (tenant_id,))["n"]
         room = settings.auto_contact_limit - started
+        if at_most is not None:
+            room = min(room, at_most)
         if room <= 0:
             return
         for ship in self.s.db.all(

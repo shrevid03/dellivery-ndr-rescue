@@ -64,7 +64,7 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
-| Unit and API tests | `python -m pytest` | 231 pass, on SQLite and Postgres |
+| Unit and API tests | `python -m pytest` | 232 pass, on SQLite and Postgres |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |
@@ -102,10 +102,11 @@ The rescue rate only reflects how often we assumed customers would answer (`BEHA
 
 ## Deploy
 
-One container, one process: the rate limiter and chat locks live in memory. On Render, [open the Blueprint](https://render.com/deploy?repo=https://github.com/shrevid03/dellivery-ndr-rescue): it sets up the service and a Postgres database, with nothing to fill in. The Dockerfile works on any other container host. Use Postgres (`DATABASE_URL`) unless the disk is permanent, or opt-outs are lost on restart.
+One container, one process: the rate limiter and chat locks live in memory. On Render, [open the Blueprint](https://render.com/deploy?repo=https://github.com/shrevid03/dellivery-ndr-rescue): it sets up the app on the free plan, with nothing to fill in. The Dockerfile works on any other container host. Use Postgres (`DATABASE_URL`) unless the disk is permanent, or opt-outs are lost on restart.
 
 ## Known limits
 
+- The live demo runs on a free host. It can take about a minute to wake, and its chats and opt-outs are cleared when it sleeps or redeploys. Writes already sent to the TMS stay, and a repeated write reuses the same Idempotency-Key. A real rollout needs an always-on host and Postgres.
 - The channel is a web chat, not WhatsApp. Swapping it in means one webhook and one send call.
 - The voice call rings in the customer's chat page and needs a browser with speech recognition, such as Chrome. Chrome may send the audio to Google, so a real rollout needs a speech provider that Legal has approved, and a telephony number.
 - "Rescued" means the TMS accepted the fix. The sandbox does not report whether the parcel was then delivered.
