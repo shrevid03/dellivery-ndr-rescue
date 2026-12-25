@@ -19,6 +19,7 @@ from .agent import RESCUES, Agent
 from .brands import all_brands
 from .config import settings
 from .db import DB
+from .links import find_links
 from .masking import mask_phone, setup_logging
 from .nlu import VALID_PIN
 from .patterns import find_patterns
@@ -129,7 +130,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         ship = service.shipment(conv["shipment_id"])
         call = (conv["state"].get("call") or {}).get("status")
         return {"call": call if call in ("ringing", "answered") else None, "brand": ship["brand"], "awb": ship["awb"], "lang": conv["lang"], "closed": conv["status"] == "opted_out",
-                "human": conv["mode"] == "human", "messages": service.messages(conv["id"])}
+                "human": conv["mode"] == "human", "quick": agent.quick_replies(conv), "messages": service.messages(conv["id"])}
 
     @app.post("/api/chat/{token}")
     def chat_send(token: str, body: Text):
@@ -201,7 +202,9 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             "(SELECT text FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_text, "
             "(SELECT sender FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_sender "
             f"FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE {' AND '.join(clauses)} "
-            "ORDER BY CASE WHEN c.status = 'handoff' THEN 0 ELSE 1 END, c.updated_at DESC LIMIT ?", (*params, min(limit, 300)))
+            # Customers waiting for a person come first, longest wait on top. Then silent ones, then the rest.
+            "ORDER BY CASE WHEN c.status = 'handoff' AND c.last_in_at IS NOT NULL AND c.mode = 'agent' THEN 0 WHEN c.status = 'handoff' THEN 1 ELSE 2 END, "
+            "CASE WHEN c.status = 'handoff' THEN c.last_in_at END, c.updated_at DESC LIMIT ?", (*params, min(limit, 300)))
         return {"conversations": rows}
 
     @app.get("/api/console/conversations/{cid}", dependencies=ops)
@@ -212,13 +215,26 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         ship = service.shipment(conv["shipment_id"])
         ship["phone"] = mask_phone(ship["phone"])
         ship.pop("phone_hash")
-        call = (conv.pop("state").get("call") or {}).get("status")
+        state = conv.pop("state")
+        call = (state.get("call") or {}).get("status")
+        if conv["status"] == "handoff":
+            wish = state.get("wish") or {}
+            last = [m["text"] for m in service.messages(cid) if m["sender"] == "customer"][-1:]
+            conv["brief"] = {"why": conv["handoff_reason"], "last": last[0] if last else None, "day": wish.get("day"), "slot": wish.get("slot"),
+                             "address": wish.get("address"), "note": state.get("note"), "alt_phone": mask_phone(state.get("alt_phone")) if state.get("alt_phone") else None,
+                             "next": agent.next_step(conv["handoff_reason"] or "")}
         conv["call"] = call
         conv["next_step"] = ("reminder" if not conv["reminded_at"] else "call" if not call and settings.voice_enabled
                              and all_brands().get(ship["brand"], all_brands()["default"])["voice"] and not conv["first_reply_at"] else "desk")
         events = service.db.all("SELECT id, kind, detail, created_at FROM events WHERE shipment_id = ? ORDER BY id", (ship["id"],))
         writes = service.db.all("SELECT action, payload, status, tries, error, updated_at FROM writes WHERE shipment_id = ? ORDER BY id", (ship["id"],))
         return {"conversation": conv, "shipment": ship, "messages": service.messages(cid), "events": events, "writes": writes}
+
+    @app.get("/api/console/conversations/{cid}/links", dependencies=ops)
+    def links(cid: str):
+        _, ship = with_conv(cid)
+        kind = service.db.one("SELECT kind FROM tenants WHERE id = ?", (ship["tenant_id"],))["kind"]
+        return find_links(service.db, ship, same_phone_counts=kind != "eval")  # sandbox test NDRs all share one phone
 
     @app.get("/api/console/conversations/{cid}/tms", dependencies=ops)
     def tms_record(cid: str):

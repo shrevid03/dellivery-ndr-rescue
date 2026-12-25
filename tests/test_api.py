@@ -107,3 +107,35 @@ def test_webhook_needs_its_token(web, monkeypatch):
     monkeypatch.setattr(settings, "tms_api_key", "key")
     assert web.http.post("/webhooks/tms?token=t", json={"event": "ndr.created", "data": {"awb": "AWB1"}}).status_code == 200
     assert web.http.get("/api/console/conversations").json()["conversations"][0]["awb"] == "AWB1"
+
+
+def test_linked_failures_show_nearby_bookings(web):
+    for awb, pin in (("NEAR1", "400013"), ("NEAR2", "400014"), ("FAR", "400058")):
+        web.tms.add(awb, name=f"Cust {awb}")
+        web.tms.ndrs[awb]["address"]["pincode"] = pin
+    ids = {awb: start(web, awb).json()["conversation_id"] for awb in ("AWB1", "NEAR1", "NEAR2", "FAR")}
+    for text in ("tomorrow evening", "yes"):
+        web.http.post(f"/api/eval/conversations/{ids['NEAR2']}/messages", json={"text": text})
+    got = web.http.get(f"/api/console/conversations/{ids['AWB1']}/links").json()
+    assert [r["awb"] for r in got["one_step"]] == ["NEAR1"] and [r["awb"] for r in got["two_steps"]] == ["NEAR2"]
+    assert got["runs"] == [{"date": "2026-12-22", "slot": "evening", "count": 1}]
+    assert "phone_hash" not in str(got)
+
+
+def test_desk_brief_says_why_what_and_next(web):
+    cid = start(web).json()["conversation_id"]
+    web.http.post(f"/api/eval/conversations/{cid}/messages", json={"text": "tomorrow evening, but I want to talk to a person first"})
+    web.http.post(f"/api/eval/conversations/{cid}/messages", json={"text": "call me on 9123456780"})
+    c = web.http.get(f"/api/console/conversations/{cid}").json()["conversation"]
+    assert c["status"] == "handoff"
+    assert (c["brief"]["day"], c["brief"]["slot"], c["brief"]["last"]) == ("2026-12-22", "evening", "call me on 9123456780")
+    assert "9123456780" not in str(c["brief"]["alt_phone"]) and c["brief"]["next"]
+
+
+def test_waiting_customers_come_first(web):
+    for awb in ("Q1", "Q2", "Q3"):
+        web.tms.add(awb)
+    ids = [start(web, a).json()["conversation_id"] for a in ("Q1", "Q2", "Q3")]
+    web.http.post(f"/api/eval/conversations/{ids[0]}/messages", json={"text": "I want to talk to a human"})
+    web.http.post(f"/api/eval/conversations/{ids[2]}/messages", json={"text": "tomorrow evening"})
+    assert web.http.get("/api/console/conversations").json()["conversations"][0]["id"] == ids[0]
