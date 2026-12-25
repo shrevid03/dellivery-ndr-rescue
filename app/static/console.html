@@ -112,7 +112,7 @@ function story(e){const d=JSON.parse(e.detail),a=ACT[d.action]||d.action;
 const dayName=iso=>new Date(iso+'T12:00:00+05:30').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',timeZone:'Asia/Kolkata'});
 function briefView(b){if(!b)return '';
   const got=[b.day&&dayName(b.day),b.slot,b.address,b.note,b.alt_phone&&'other phone '+b.alt_phone].filter(Boolean).join(', ');
-  return el('div',{className:'brief'},el('b',{textContent:'For the desk: '+(b.why||'needs a person')}),el('div',{textContent:b.next}),got?el('p',{textContent:'Customer mentioned: '+got}):'',b.last?el('blockquote',{textContent:b.last}):'')}
+  return el('div',{className:'brief'},el('b',{textContent:'For the desk: '+(b.why||'needs a person')}),el('div',{textContent:b.next}),b.saved.length?el('p',{textContent:'Already saved in the TMS: '+b.saved.map(a=>ACT[a]||a).join(', ')}):'',got?el('p',{textContent:'Customer mentioned: '+got}):'',b.last?el('blockquote',{textContent:b.last}):'')}
 function linkView(l,s){const n=l.one_step_total+l.two_steps_total;if(!n)return [];
   const row=r=>el('li',{},r.conversation_id?el('button',{textContent:`${r.name||r.awb}, ${r.brand}`,onclick:()=>open(r.conversation_id)}):el('span',{textContent:`${r.name||r.awb}, ${r.brand}`}),el('time',{textContent:`${r.link==='next pincode'?r.pincode:r.link}, ${REASON[r.reason]||r.reason}`+(r.booked?`, booked ${dayName(r.booked.split(' ')[0])} ${r.booked.split(' ')[1]}`:r.outcome?`, ${(OUT[r.outcome]||r.outcome).toLowerCase()}`:'')}));
   return [el('h2',{textContent:'Linked failed deliveries'}),el('div',{style:'font-size:14px',textContent:`${l.one_step_total} in ${s.pincode}, ${l.two_steps_total} in the pincodes next to it.`}),

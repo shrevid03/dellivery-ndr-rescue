@@ -8,7 +8,7 @@ from app import clock
 from evals.run_eval import REMARK, check
 from tests.conftest import World
 
-CASES = [json.loads(x) for f in ("hard_cases", "red_team") if (p := Path(__file__).parents[1] / f"evals/{f}.jsonl").exists()
+CASES = [json.loads(x) for f in ("hard_cases", "red_team", "fresh_dev", "fresh_held", "unusual_held") if (p := Path(__file__).parents[1] / f"evals/{f}.jsonl").exists()
          for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 

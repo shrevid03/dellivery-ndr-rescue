@@ -123,7 +123,7 @@ FAR = rx("next week", "next month", "agle ha+fte", "agle mahine", "अगले 
 FAR_TA = re.compile(r"அடுத்த\s*(?:வாரம்|மாதம்)|ஒரு\s*வாரம்")
 
 SLOTS = [
-    ("afternoon", rx("after\\s?noon", "noon", "midday", "dopa?ha?r\\w*", "dopeher", "(?:after|post) (?:lunch|noon)", "lunch (?:ke|k) baa?d", "लंच के बाद", "second half", "lunch ?time", "दोपहर", "आफ्टरनून", "madhiyam",
+    ("afternoon", rx("after\\s?noon", "(?<!before )noon", "midday", "dopa?ha?r\\w*", "dopeher", "(?:after|post) (?:lunch|noon)", "lunch (?:ke|k) baa?d", "लंच के बाद", "second half", "lunch ?time", "दोपहर", "आफ्टरनून", "madhiyam",
                      "mathiyam", "mathiam")),
     ("afternoon", re.compile(r"மதிய\w*|பிற்பகல்\w*|மத்தியான\w*")),
     ("evening", rx("evening", "eve", "night", "tonight", "sha+m", "sham", "ra+t", "शाम", "रात", "maalai\\w*", "malai", "iravu", "nai?ght", "saa?ya[ng]+a+lam", "(?:after|post) (?:my )?work", "after (?:my )?(?:office|school|college)(?: hours| time)?",
@@ -532,7 +532,7 @@ NOT_RECEIVED = re.compile(r"(?:not|never|haven't|nahi|नहीं|didn't)\s+(?:
 PRODUCT = re.compile(r"damaged?|broken|defective|wrong (?:item|product|size|colou?r)|(?:change|exchange|replace|different)\s+(?:the |my )?(?:size|colou?r|item|product)|"
                      r"(?:size|colou?r) (?:change|badal)|tuta|toota|kharab|टूटा|खराब|டேமேஜ்|உடைந்த|warranty")
 HUMAN = re.compile(r"\b(?:human|real person|agent|executive|supervisor|manager|representative)\b|(?:talk|speak|connect me|baat) (?:to|with|kar\w*|karni|karao) ?(?:some|a |your|kisi|customer|you)?|customer (?:care|service|support)|"
-                   r"(?:call|phone|ring) (?:me|kar\w*|please|back|do)|\bcall me\b|helpline|complaint|complain|kisi se baat|बात कर(?:नी|ा|वा)|कॉल (?:कर|करें|करो)|फोन (?:कर|करें|करो)|शिकायत|"
+                   r"(?:call|phone|ring) (?:me|kar\w*|please|back|do)|\bcall me\b|helpline|complaint|complain|kisi se baat|बात कर(?:नी|ा|वा)|कॉल (?:कर|करें|करो)|फोन (?:कर|करें|करो|कीजिए|लगा)|शिकायत|"
                    r"பேச வேண்டும்|பேசணும்|கால் (?:பண்ணுங்க|செய்யுங்கள்)|அழைக்கவும்|call pannunga|consumer court|police|legal|\binsaan\b|(?:aadmi|admi|bande|kisi) se (?:\w+ )?baat|baat (?:kara|karwa)|(?:इंसान|आदमी|किसी) से (?:\S+ )?बात|कोई (?:इंसान|आदमी)|यहाँ कोई है|ஆள் (?:யாரா|இருக்)|யாராவது \S+ பேச|மனிதர்|போன் (?:பண்ணுங்க|செய்யுங்க|பண்ணு)|phone pannunga|yaaravathu pesa|pesanum")
 LATER = re.compile(r"(?:tell|let) (?:you|u) (?:know )?later|will (?:tell|confirm|let you know|reply|message)(?: you)?(?: later)?|let me (?:check|ask|see|think|confirm)|(?:check|ask) (?:with|karke|my) |baad (?:mein|me) (?:bat|bol|repl)|bata(?:unga|ungi|ta hu|ti hu)|"
                    r"puch ke|pooch ?kar|soch ?(?:ke|kar)|(?:give me|need) (?:some|a|few) (?:time|min\w*|hour\w*)|one (?:min|sec)\w*|\bwait\b|ruk(?:o|iye)|busy (?:now|right|abhi)|not sure|बाद में|पूछ ?कर|सोच ?कर|बताऊंगा|बताऊँगा|பிறகு சொல்|அப்புறம்|கேட்டு சொல்|appuram")
@@ -551,7 +551,7 @@ OFF_TOPIC = re.compile(
     r"मैच|मौसम|क्रिकेट|फिल्म|गाना|चुटकुला|खबर|समाचार|फोन बताओ|மேட்ச்|கிரிக்கெட்|வானிலை|படம்|பாட்டு|ஜோக்|செய்திகள்|write (?:me )?(?:a|an|some|code)|python|chatgpt")
 WANT = re.compile(r"i (?:do |still |really )?(?:want|need) (?:it|this|the|my)|(?:still|yes) (?:want|need)|\bwant it\b|(?<!nahi )(?<!nahin )(?<!nhi )(?:chahiye|chaiye)|(?<!नहीं )चाहिए|வேண்டும்|வேணும்|venum|"
                   r"(?:bhej|send|deliver|de) (?:do|it|dena|dijiye|karo|please|kar)|भेज (?:दो|दीजिए|दें)|डिलीवर कर|அனுப்புங்கள்|அனுப்புங்க|கொண்டு வா|try again|(?:re)?deliver(?:y)? again|dobara|फिर से|दोबारा|will (?:take|accept|receive) it|le lunga|le lungi|ले लूँगा|ले लूंगा")
-AFFIRM = re.compile(rf"^\W*(?:yes+|yep|yeah|yup|ya+|ha+n+|haa+|ha|ji+(?: ha+n?)?|ok+|okay|okey|k|sure|correct|right|done|fine|perfect|great|good|confirm(?:ed)?|agreed|proceed|go ahead|book it|do it|that's (?:right|correct|fine)|"
+AFFIRM = re.compile(rf"^\W*(?:yes+|yep|yeah|yup|ya+|ha+n+|haa+|ha|ji+(?: ha+n?)?|ok+|okay|okey|k|sure|correct|right|done|fine|perfect|great|good|confirm(?:ed)?|agreed|proceed|go ahead|book it|do it|that'?s (?:right|correct|fine|ok|okay|good)|"
                     rf"no (?:problem|issue)s?|theek|thik|sahi|bilkul|kar ?do|chalega|pakka|done hai|y|हाँ|हां|हा|जी|ठीक|सही|बिल्कुल|ओके|कर दो|पक्का|ஆம்|ஆமாம்|ஆமா|சரி|ஓகே|உறுதி|செய்யுங்கள்|ஆமாங்க|சரிங்க|ஓகேங்க|ஆமாமா|a+ma+(?:m|nga)?|aa?m|seri(?:nga)?|sari(?:nga)?|ok va|haanji|exactly|absolutely|alright|cool|works|all good|looks (?:good|fine|right|correct)|that (?:works|is (?:right|correct|fine))|it(?:'s| is) (?:right|correct|fine)|go for it|please do|badhiya|यस|एकदम|कर दीजिए|हाँजी|हांजी|(?:सब|बिलकुल) (?:सही|ठीक)|बिलकुल|एकदम सही)(?![{WORD}])|👍|✅|👌|🙏")
 DENY = re.compile(rf"^\W*(?:no+|nope|nah+|na|nahi+n?|nhi|not? (?:correct|right|ok)|wrong|incorrect|galat|don't|नहीं|नही|ना|गलत|मत|இல்லை|தவறு|வேண்டாம்|illa+i?|thappu|venda+m?)(?![{WORD}])|👎|"
                   r"(?:that's|this is|it's) (?:wrong|not)|galat hai|sahi nahi|theek nahi|thik nahi|गलत है|सही नहीं|ठीक नहीं|சரியில்லை|சரி இல்லை|not (?:correct|right|okay)|yes (?:but )?(?:it's )?wrong|haan? galat")

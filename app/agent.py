@@ -338,8 +338,14 @@ class Agent:
 
     @staticmethod
     def suggest(st: dict, lang: str, key: str, d: date) -> str:
-        st["ask"], st["suggest"] = "when", d.isoformat()
-        return t(key, lang, day=day_text(d, lang), last=day_text(last_day(clock.now().date()), lang))
+        draft, day = st["draft"], day_text(d, lang)
+        if draft.get("slot") and not (draft.get("address") or draft.get("prepaid")):
+            # Day and slot are both in the question, so a yes to it is a yes to the booking.
+            draft["date"], st["ask"] = d.isoformat(), "confirm"
+            day = f"{day}, {slot_text(draft['slot'], lang)}"
+        else:
+            st["ask"], st["suggest"] = "when", d.isoformat()
+        return t(key, lang, day=day, last=day_text(last_day(clock.now().date()), lang))
 
     def merge_address(self, conv: dict, ship: dict, st: dict, a: Address):
         draft, lang = st["draft"], conv["lang"]

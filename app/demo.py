@@ -7,10 +7,12 @@ SCRIPTS = {
     "CUSTOMER_NOT_REACHABLE": [["Main ghar pe nahi tha, parso subah theek hai", "Haan sahi hai"], ["कल शाम को भेज दीजिए", "हाँ"],
                                ["நாளை காலை வாருங்கள்", "ஆம், சரி"], ["You people are useless"], []],
     "ADDRESS_ISSUE": [["B-17, Green Park Extension, near SBI ATM, 400021", "Yes"], ["Flat 302, Shanti Apartments", "560038", "Reliance Fresh ke paas", "Haan"]],
-    "FUTURE_DELIVERY_REQUESTED": [["Day after tomorrow evening please", "Yes, correct"], ["next week", "yes", "evening", "yes"]],
+    "FUTURE_DELIVERY_REQUESTED": [["Day after tomorrow evening please", "Yes, correct"], ["next week", "yes", "evening", "yes"],
+                                  ["kal shaam ko bhej do", "haan", "ek problem hai, mujhe kisi insaan se baat karni hai"]],
     "CUSTOMER_REFUSED": [["Discount do toh le lunga", "wapas bhej do", "haan"], ["I never refused it. Come tomorrow evening", "yes"]],
     "COD_NOT_READY": [["Can I pay online?", "Yes"], ["cash ready rakhunga, kal dopahar aana", "haan"]],
 }
+YES = {"en": "Yes", "hinglish": "Haan", "hi": "हाँ", "ta": "ஆம்"}
 _running = threading.Lock()
 
 
@@ -30,6 +32,10 @@ def play(agent: Agent, tenant_id: str) -> int:
                 conv, _ = agent.start(ship, "demo")
                 for turn in turns:
                     agent.receive(conv["id"], turn)
+                # On some weekdays a script needs one more yes, because its day falls on a Sunday.
+                now = agent.s.conv(conv["id"])
+                if turns and now["status"] == "active" and now["state"].get("ask") == "confirm":
+                    agent.receive(conv["id"], YES[now["lang"]])
         finally:
             _running.release()
 

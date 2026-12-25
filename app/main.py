@@ -222,6 +222,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             last = [m["text"] for m in service.messages(cid) if m["sender"] == "customer"][-1:]
             conv["brief"] = {"why": conv["handoff_reason"], "last": last[0] if last else None, "day": wish.get("day"), "slot": wish.get("slot"),
                              "address": wish.get("address"), "note": state.get("note"), "alt_phone": mask_phone(state.get("alt_phone")) if state.get("alt_phone") else None,
+                             "saved": [r["action"] for r in service.db.all("SELECT action FROM writes WHERE shipment_id = ? AND status = 'done' ORDER BY id", (ship["id"],))],
                              "next": agent.next_step(conv["handoff_reason"] or "")}
         conv["call"] = call
         conv["next_step"] = ("reminder" if not conv["reminded_at"] else "call" if not call and settings.voice_enabled

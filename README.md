@@ -23,7 +23,7 @@ flowchart LR
 
 1. The worker reads open NDRs. The webhook is faster but drops events, so polling always runs too.
 2. The agent opens with a message that fits the failure reason and the courier's remark.
-3. Rules in `app/nlu.py` read the reply. If they cannot place it, an optional model labels the masked text.
+3. Rules in `app/nlu.py` read the reply. Wording they do not know is read by meaning in `app/concepts.py`: a word for "message" near a word for "stop" means stop, in any of the four languages. If that also fails, an optional model labels the masked text, and after that the customer gets a numbered menu.
 4. The agent collects what is missing, checks the pincode, and reads the plan back.
 5. Only a clear yes leads to a write. The write is saved first, then sent, then confirmed to the customer.
 6. No answer: one reminder, one voice call, then the desk.
@@ -66,14 +66,19 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
-| Unit and API tests | `python -m pytest` | 236 pass, on SQLite and Postgres |
+| Unit, API and chat tests | `python -m pytest` | 603 pass, on SQLite and Postgres |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |
+| 204 fresh chats, `evals/fresh_*.jsonl` | `python -m evals.run_eval evals/fresh_held.jsonl` | Version one: 167 right. Now: all right |
+| 62 chats with unusual wording | `python -m evals.run_eval evals/unusual_held.jsonl` | Version one: 20 right. Now: all right |
+| 86 sentences that only look like a stop, a cancel or a complaint | `python -m pytest tests/test_reading.py` | None misread |
 | Digital twin of a pilot day | `python -m evals.twin` | No double bookings in 4 scenarios |
-| Real TMS sandbox | `python scripts/live_check.py` | 12 of 12 against the hosted sandbox on 23 Dec 2026, also run nightly by the "live check" workflow |
+| Real TMS sandbox | `python scripts/live_check.py` | 16 of 16 against the hosted sandbox on 25 Dec 2026, also run nightly by the "live check" workflow |
 
-**How to read these.** "Right" means the TMS ends up with exactly the expected write, once. The 300 samples contain only 136 different chats, and the rules were written with them in view, so 100% there shows coverage and not how the agent does on new wording. The harder and red-team chats were written for this repo and used to fix bugs, so they guard against regressions. The honest number will come from real customers.
+**How to read these.** "Right" means the TMS ends up with exactly the expected write, once. The 300 samples contain only 136 different chats, and the rules were written with them in view, so 100% there shows coverage and not how the agent does on new wording. The harder and red-team chats were written for this repo and used to fix bugs, so they guard against regressions. The 266 newer chats are a fairer test. They were written before the change they measure, and half of the first set and all of the second were scored without looking at the failures: 98 of 101 and 61 of 62. The last four were fixed afterwards. One author wrote both the chats and the word lists, so expect real customers to score lower. The honest number will come from them.
+
+**Tried and dropped:** a small text classifier trained on 354 phrases. It was right about 40% of the time on phrases it had not seen, so it was not good enough to act on. A menu is safer than a guess.
 
 **Cost: about ₹0.65 per rescued shipment** on the 300 samples: 820 messages at ₹0.145 each for 183 rescues, with no model calls. The rate is a reseller's published price for India from October 2026 and leaves out tax, the reseller's fee and desk time.
 
@@ -89,6 +94,13 @@ It runs the real agent, worker and client against a simulated TMS and simulated 
 | Rescued | 70% | 70% | 70% | 71% |
 
 The rescue rate only reflects how often we assumed customers would answer (`BEHAVIOUR` in `evals/twin.py`). The other rows are what the system does under stress.
+
+## For the desk
+
+- **Who first:** customers waiting for a person are on top, longest wait first.
+- **Brief:** each handoff says why it came, what is already saved, what the customer mentioned and what to do next.
+- **Linked failures:** other failed deliveries in the same pincode and the ones next to it, and any run already booked there that could take this parcel too. These are counts, not a model.
+- **Timeline:** shows what the agent understood from each message, so a wrong reading is easy to spot.
 
 ## Safety
 

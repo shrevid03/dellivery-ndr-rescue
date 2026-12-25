@@ -1,6 +1,8 @@
 import threading
 from datetime import datetime
 
+import pytest
+
 from app import clock
 from app.texts import T
 
@@ -228,3 +230,21 @@ def test_a_fresh_start_contacts_people_before_every_page_is_read(world, monkeypa
     assert seen_at == [200, 420] and world.s.db.one(count)["n"] == settings.auto_contact_limit
     worker.poll()
     assert world.s.db.one(count)["n"] == settings.auto_contact_limit
+
+
+@pytest.mark.parametrize("text,lang", [("day after tomorrow evening", "en"), ("parso shaam ko bhejna", "hi"), ("परसों शाम को", "hi"), ("நாளை மறுநாள் மாலை", "ta")])
+def test_one_yes_books_when_the_day_falls_on_a_sunday(world, text, lang):
+    clock.freeze(datetime(2026, 12, 25, 13, 0, tzinfo=clock.IST))  # Friday
+    world.chat(text, lang=lang)
+    assert "28" in world.log[-1][0] and not world.ship["reattempts"]
+    world.say({"en": "yes", "hi": "हाँ", "ta": "ஆம்"}[lang])
+    assert [(r["date"], r["slot"]) for r in world.ship["reattempts"]] == [("2026-12-28", "evening")]
+
+
+def test_no_to_a_suggested_day_books_nothing(world):
+    clock.freeze(datetime(2026, 12, 25, 13, 0, tzinfo=clock.IST))
+    world.chat("day after tomorrow evening", "no")
+    assert not world.ship["reattempts"]
+    world.say("tomorrow evening")
+    world.say("yes")
+    assert [r["date"] for r in world.ship["reattempts"]] == ["2026-12-26"]

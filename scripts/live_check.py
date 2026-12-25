@@ -71,6 +71,11 @@ def main() -> int:
         ("CUSTOMER_REFUSED", ["I never ordered this", "yes"], ("rto",)),
         ("CUSTOMER_NOT_REACHABLE", ["STOP"], ()),
         ("CUSTOMER_NOT_REACHABLE", ["you useless idiots"], None),
+        # wording the rules were not written for
+        ("CUSTOMER_REFUSED", ["dukaan se kharid liya maine", "haan"], ("rto",)),
+        ("CUSTOMER_REFUSED", ["அனுப்பியவருக்கே கொடுத்துவிடுங்கள்", "ஆம்"], ("rto",)),
+        ("COD_NOT_READY", ["स्कैन करके दे दूँगा", "हाँ"], ("prepaid",)),
+        ("CUSTOMER_NOT_REACHABLE", ["zzkx qwpl", "1", f"{day} after office hours", "yup"], (tomorrow, "evening")),
     ]
     by_reason: dict[str, list] = {}
     for r in tms.iter_ndrs(background=False) if len({r["reason_code"] for r in rows}) < 5 else rows:

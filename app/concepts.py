@@ -51,7 +51,7 @@ WORDS = {
         vilai. adhigam. jaasthi. jasthi. rate.""",
     "LOWER": """less. lower. reduce reduc bring. down. drop. kam. adjust ghata कम. एडजस्ट घटा குறை கம்மி kurai korach koranj milega. मिलेगा. give. get. too. bahut. बहुत. ரொம்ப. romba. any. ஏதாவது iruk இருக்""",
     "GIVEMONEY": "back. lautao. lauta wapas. लौटा वापस. திருப்பி திரும்ப thiruppi thirumba",
-    "PERSON": """someone. somebody. anyone. person. employee. staff. team. senior. boss. banda. bande. aadmi. admi. bade. insaan. log. आदमी. इंसान. बड़े. बंदा. टीम மேனேஜர் ஆள். நபர் டீம் aal. manager. nabar""",
+    "PERSON": """someone. somebody. anyone. person. employee. staff. team. senior. boss. banda. bande. aadmi. admi. bade. insaan. log. आदमी. इंसान. बड़े. बंदा. टीम மேனேஜர் ஆள். நபர டீம் aal. manager. nabar""",
     "REAL": "real. actual. asli. असली. உண்மை unmai",
     "TALK": "talk. speak chat. line. through. baat. phone. call. reach. there. बात. फोन. பேச pesa pesan இருக்கீங் irukeeng",
     "YOUR": "your. apna. apni. aapka. unga. ungal. अपना. अपनी. आपका. உங்க",
