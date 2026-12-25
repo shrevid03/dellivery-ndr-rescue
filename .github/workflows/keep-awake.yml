@@ -11,6 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: curl -fsS --retry 4 --retry-all-errors --max-time 90 "$LIVE_URL/healthz"
+      - run: curl -fsS --retry 12 --retry-delay 10 --retry-all-errors --max-time 90 "$LIVE_URL/healthz"
         env:
           LIVE_URL: ${{ vars.LIVE_URL }}

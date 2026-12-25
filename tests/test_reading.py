@@ -64,3 +64,50 @@ def test_a_number_means_a_choice_only_right_after_the_menu(world):
 def test_three_unclear_messages_reach_a_person(world):
     world.chat("zzkx", "qwpl mnb", "vvbn")
     assert world.conv["status"] == "handoff"
+
+
+NOT_RECEIVED = """मैं शाम को घर पहुँचता हूँ
+सूरज ढलने के बाद ही घर पहुँचता हूँ
+पार्सल कब पहुँचेगा
+कल शाम तक पहुँचा दो
+main shaam ko ghar pahunchta hu
+ghar pahunchunga raat ko
+parcel kab pahunchega
+kal subah pahuncha do
+main ghar pahunch gaya hu, ab bhej do
+मैं घर पहुँच गया हूँ, अब भेज दो
+i reached home late yesterday, come tomorrow evening
+i came back from office at 8, come tomorrow evening
+நாளைக்கு வீட்டுக்கு வந்துடுவேன்
+naan evening veettuku vandhuduven""".splitlines()
+WAS_RECEIVED = """पार्सल पहुँच गया
+पार्सल पहुँच चुका है
+kal hi pahunch gaya tha
+the package has reached me
+பார்சல் வந்துடுச்சு
+parcel vandhachu""".splitlines()
+
+
+@pytest.mark.parametrize("text", NOT_RECEIVED)
+def test_reaching_home_is_not_receiving_the_parcel(text):
+    assert not parse(text, TODAY).received
+
+
+@pytest.mark.parametrize("text", WAS_RECEIVED)
+def test_a_parcel_that_arrived_is_received(text):
+    assert parse(text, TODAY).received
+
+
+def test_deliver_tomorrow_morning_in_hinglish_books_it(world):
+    world.chat("kal subah pahuncha do", "haan")
+    assert [(r["date"], r["slot"]) for r in world.ship["reattempts"]] == [("2026-12-22", "morning")]
+
+
+@pytest.mark.parametrize("text", ["ஆர்டர் கேன்சல் பண்ணாதீங்க", "ஆர்டரை ரத்து செய்யாதீங்க", "கேன்சல் பண்ண வேண்டாம்"])
+def test_do_not_cancel_in_tamil_keeps_the_order(text):
+    p = parse(text, TODAY)
+    assert p.keep and not p.cancel
+
+
+def test_being_at_the_office_is_not_a_wrong_address():
+    assert not parse("main kal office mein rahunga, parso ghar pe", TODAY).address_bad

@@ -56,7 +56,7 @@ WORDS = {
     "TALK": "talk. speak chat. line. through. baat. phone. call. reach. there. बात. फोन. பேச pesa pesan இருக்கீங் irukeeng",
     "YOUR": "your. apna. apni. aapka. unga. ungal. अपना. अपनी. आपका. உங்க",
     "GIVE": "give. share. do. de. dijiye. दो. दीजिए. குடு கொடு kudu kodu",
-    "ARRIVED": """reached. came. arrived. handed. pahunch pahuch aaya. aagaya. पहुँच पहुंच வந்தாச்சு வந்திடு வந்துடு vandhach vandhu குடுத்துட்டா கொடுத்துட்டா kuduthut""",
+    "ARRIVED": """reached. came. arrived. handed. aaya. aagaya. வந்தாச்சு வந்திடுச்சு வந்துடுச்சு vandhach vanthach vandhuduch vandhiduch vandhidich குடுத்துட்டா கொடுத்துட்டா kuduthut""",
     "GOTBY": """took. collected. received. have. le. liya. aa. gaya. chuka. ले. लिया. आ. गया. चुका. வாங்கிக்கொ வாங்கிட்டா vaangitt""",
     "FAMILY": "wife. husband. father. mother. brother. sister. papa. mummy. bhai. biwi. pati. didi. son. daughter. hands. courier guard. neighbour पापा. मम्मी. भाई. पत्नी. घर. वालों. कूरियर அப்பா அம்மா அண்ண கூரியர appa. amma. courier",
     "PASTDAY": "yesterday. morning. kal. already. pehle. कल. पहले. நேற்று நேத்த ஏற்கனவே nethu nethe",
@@ -83,6 +83,14 @@ PARCEL = r"\b(?:parcel|order|package|item|this|saa?maa?n|idhu|yeh|ye)\b|पा�
 PATTERNS = {name: _compile(words) for name, words in WORDS.items()}
 # Tamil puts "don't" on the end of the verb: அனுப்பாதீங்க, pannadheenga.
 DONT_TA = re.compile(rf"[{TAM}]+ாதீ(?:ங்க|ர்கள்)|\w+a+d+h?(?:ee|i)nga\b|\w+a+th(?:ee|i)nga\b")
+
+
+# "पहुँच" is also in "I reach home at 8", "when will it reach" and "deliver it tomorrow",
+# so only the finished form counts as arrived.
+REACHED_HI = re.compile(r"(?:पहु(?:ँ|ं)?च|pahu?n?ch)\s*(?:hi |ही )?(?:गया|गयी|गई|चुका|चुकी|gaya|gayi|gya|chuka|chuki)")
+# The customer reached somewhere, not the parcel.
+I_REACHED = re.compile(r"\b(?:i|i've|we)\b(?: \w+){0,2} (?:reached|came|arrived)|(?:reached|came|arrived) (?:back )?home|"
+                       r"(?:ghar|घर|office|ऑफिस)\s.{0,12}(?:pahu?n?ch|पहु(?:ँ|ं)?च)\s*(?:gaya|gayi|gya|गया|गयी|गई)\s*(?:hu|hoo|हूँ|हूं)")
 
 
 def concepts(t: str) -> set[str]:
@@ -143,7 +151,7 @@ def read(t: str) -> str | None:
 
     if has("BROKEN") and not has("PLACE") and (not re.search(r"\bopen", t) or re.search(r"box|packet|parcel|seal|dabba|cover", t)):
         return "product"
-    if any_("ARRIVED") and not any_("NOT", "MOVED") and not re.search(r"\b(?:you|agent|boy|guy|nobody) (?:came|arrived|reached)|(?:boy|courier|agent|guy|wala|bhaiya)\b.{0,12}(?:aaya|came|reached)|(?:वाला|बॉय|कूरियर)\s.{0,8}आया|கூரியர்\S* வந்த", t):
+    if (any_("ARRIVED") or REACHED_HI.search(t)) and not I_REACHED.search(t) and not any_("NOT", "MOVED") and not re.search(r"\b(?:you|agent|boy|guy|nobody) (?:came|arrived|reached)|(?:boy|courier|agent|guy|wala|bhaiya)\b.{0,12}(?:aaya|came|reached)|(?:वाला|बॉय|कूरियर)\s.{0,8}आया|கூரியர்\S* வந்த", t):
         return "received"
     if has("FAMILY", "GOTBY") and any_("PASTDAY", "THING", "GOTBY") and not has("NOT") and re.search(r"took|collected|received|handed|\ble li|\baa (?:gaya|chuka)|आ (?:गया|चुका)|ले लि|வாங்கி", t):
         return "received"
@@ -183,7 +191,7 @@ def read(t: str) -> str | None:
         return "address_ok"
     if has("PLACE", "MOVED") and not re.search(r"\b(?:morning|evening|tomorrow|kal)\b", t):
         return "address_bad"
-    if has("PLACE") and re.search(r"\binstead\b|(?:send|deliver|bring) (?:it |this )?(?:to|at) (?:my|the)|office (?:mein|me|pe|par)|ऑफिस (?:पर|में)|ஆபீஸுக்கு", t):
+    if has("PLACE") and re.search(r"\binstead\b|(?:send|deliver|bring) (?:it |this )?(?:to|at) (?:my|the)|office (?:mein|me|pe|par)\b(?! (?:rah|hu|ho|tha|thi))|ऑफिस (?:पर|में)(?! (?:रह|हू|हो|था|थी))|ஆபீஸுக்கு", t):
         return "address_bad"
     if re.search(r"details? .*(?:right|correct|sahi)|जानकारी सही|விவரம\S* சரி", t):
         return "address_ok"

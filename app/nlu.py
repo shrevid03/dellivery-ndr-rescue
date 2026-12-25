@@ -495,6 +495,7 @@ PROMISE = re.compile(
 CONDITION = re.compile(r"\bif\b|\bunless\b|\bonly\b|\bthen\b|\bfirst\b|\botherwise\b|or else|\btoh?\b|\bwarna\b|\bpehle\b|\bphir\b|\band i will\b|\bagar\b|"
                        r"तो|पहले|वरना|नहीं तो|अगर|ஆல்|தால்|முதலில்|இல்லையென்றால்|\bwill (?:take|accept)\b")
 KEEP = re.compile(
+    r"(?:கேன்சல்|ரத்து|ரிட்டர்ன்|திருப்பி)\s*(?:அனுப்ப|பண்ண|செய்ய)(?:ாதீ|ாத|\s*வேண்டாம்)|"
     r"(?:don't|do not|dont|never|not|didn't|did not|no need to)\s+(?:want to\s+|asked? (?:to|for)\s+)?(?:cancel|return|refuse|send it back)|cancel (?:mat|nahi|na\b|nhi|मत|नहीं)|"
     r"(?:रद्द|कैंसल|कैंसिल|वापस) (?:मत|नहीं|न )|ரத்து செய்யாதீ|ரத்து செய்ய வேண்டாம்|(?:maine|i) (?:never |cancel nahi |didn't )?refused? nahi|(?:didn't|never|did not) refuse|"
     r"mana nahi kiya|मना नहीं किया|மறுக்கவில்லை|return (?:mat|nahi)|wapa?s mat|(?:thiruppi|thirumba|return|cancel) (?:\w+)a+d+h?(?:ee|i)nga|திருப்பி அனுப்பாதீ|திருப்பி அனுப்ப வேண்டாம்|don't (?:send|take) (?:it )?back|(?:by|galti se) mistake refus\w*")
