@@ -40,13 +40,13 @@ class Settings:
         self.quiet_from = _int("QUIET_FROM_HOUR", 21)
         self.quiet_to = _int("QUIET_TO_HOUR", 8)
 
-        # none | anthropic | openai (any OpenAI-compatible endpoint, set LLM_BASE_URL)
+        # none | gemini | anthropic | openai (any OpenAI-compatible endpoint, set LLM_BASE_URL)
         self.llm_provider = os.getenv("LLM_PROVIDER", "none").lower()
         self.llm_api_key = os.getenv("LLM_API_KEY", "")
         self.llm_base_url = os.getenv("LLM_BASE_URL", "").rstrip("/")
         self.llm_model = os.getenv("LLM_MODEL", "")
-        self.llm_usd_in = float(os.getenv("LLM_USD_PER_M_INPUT") or 4.0)
-        self.llm_usd_out = float(os.getenv("LLM_USD_PER_M_OUTPUT") or 20.0)
+        self.llm_usd_in = float(os.getenv("LLM_USD_PER_M_INPUT") or (0.3 if self.llm_provider == "gemini" else 4.0))
+        self.llm_usd_out = float(os.getenv("LLM_USD_PER_M_OUTPUT") or (2.5 if self.llm_provider == "gemini" else 20.0))
         self.inr_per_usd = float(os.getenv("INR_PER_USD") or 90)
         self.whatsapp_inr_per_msg = float(os.getenv("WHATSAPP_INR_PER_MESSAGE") or 0.145)
 

@@ -88,3 +88,42 @@ def test_stop_counts_even_if_the_tms_is_down(make_world):
 
 def test_console_hides_phone_numbers():
     assert masking.mask_phone("9811111121") == "98xxxxxx21"
+
+
+def gemini(monkeypatch, *replies):
+    import httpx
+    sent, queue = [], list(replies)
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    monkeypatch.setattr(settings, "llm_api_key", "test-value")
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+
+    def post(url, **kw):
+        sent.append((url, kw["json"]))
+        status, body = queue.pop(0)
+        return httpx.Response(status, json=body, request=httpx.Request("POST", url))
+    monkeypatch.setattr(llm.httpx, "post", post)
+    return sent
+
+
+ANSWER = {"choices": [{"message": {"content": json.dumps(
+    {"intent": "reschedule", "days_from_today": 1, "slot": "evening", "language": "en"})}}], "usage": {"prompt_tokens": 9, "completion_tokens": 3}}
+
+
+def test_gemini_needs_only_a_key(monkeypatch):
+    sent = gemini(monkeypatch, (503, {}), (200, ANSWER))
+    label = llm.classify("whenever the sun goes down after today", "CUSTOMER_NOT_REACHABLE", "Monday")
+    assert (label.intent, label.days, label.slot, llm.last_result) == ("reschedule", 1, "evening", "ok")
+    url, body = sent[-1]
+    assert url == llm.GEMINI_URL + "/chat/completions" and body["model"] == "gemini-3.5-flash-lite" and len(sent) == 2
+
+
+def test_a_used_up_free_quota_falls_back_to_the_rules(world, monkeypatch):
+    gemini(monkeypatch, (429, {}))
+    assert world.chat("mujko nako he bhau")
+    assert llm.last_result == "failed: HTTPStatusError 429"
+
+
+def test_the_model_is_off_without_a_key(monkeypatch):
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    monkeypatch.setattr(settings, "llm_api_key", "")
+    assert not llm.enabled() and llm.classify("x", "y", "z") is None

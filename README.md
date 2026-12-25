@@ -66,7 +66,7 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
-| Unit and API tests | `python -m pytest` | 233 pass, on SQLite and Postgres |
+| Unit and API tests | `python -m pytest` | 236 pass, on SQLite and Postgres |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |
@@ -93,6 +93,7 @@ The rescue rate only reflects how often we assumed customers would answer (`BEHA
 ## Safety
 
 - Phones, names, addresses and long numbers are masked before a model call and in every log line. While an address is being collected, no text goes to a model.
+- Google may use text sent on Gemini's free tier to improve its products. The demo sends only masked text about made-up customers. A real rollout needs the paid tier or another provider.
 - The model can only pick a label from a fixed list. Its answer still needs the customer's yes.
 - A test reads every sentence the agent can say and fails if one offers a refund, discount or free delivery.
 - After STOP the customer gets one confirmation and nothing more, including for later failures on the same phone.

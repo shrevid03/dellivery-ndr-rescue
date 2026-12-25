@@ -74,7 +74,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     def health():
         service.db.one("SELECT 1 AS ok")
         return {"ok": True, "eval_hooks": settings.eval_hooks, "model": settings.llm_provider if llm.enabled() else "none",
-                "poll": worker.status}
+                "model_last_call": llm.last_result, "poll": worker.status}
 
     @app.get("/")
     def console_page():

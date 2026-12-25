@@ -5,6 +5,7 @@ write: whatever it says still has to be read back and confirmed. It receives mas
 """
 import json
 import logging
+import time
 from dataclasses import dataclass
 
 import httpx
@@ -12,6 +13,8 @@ import httpx
 from .config import settings
 
 log = logging.getLogger("llm")
+last_result = "not used yet"  # shown on /healthz, so a wrong key or a used-up quota is easy to see
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 
 INTENTS = ["reschedule", "cancel_order", "pay_online", "pay_cash", "address_problem", "address_is_correct", "stop_messages",
            "abusive", "asks_discount_or_refund", "wants_human", "asks_about_order", "asks_when", "asks_who_you_are",
@@ -45,7 +48,7 @@ class Label:
 
 
 def enabled() -> bool:
-    return settings.llm_provider in ("anthropic", "openai") and bool(settings.llm_api_key)
+    return settings.llm_provider in ("anthropic", "openai", "gemini") and bool(settings.llm_api_key)
 
 
 def _anthropic(prompt: str) -> tuple[str, int, int]:
@@ -63,13 +66,19 @@ def _anthropic(prompt: str) -> tuple[str, int, int]:
 
 
 def _openai_compatible(prompt: str) -> tuple[str, int, int]:
-    res = httpx.post(
-        f"{settings.llm_base_url or 'https://api.openai.com/v1'}/chat/completions", timeout=12,
-        headers={"Authorization": f"Bearer {settings.llm_api_key}"},
-        json={"model": settings.llm_model, "response_format": {"type": "json_object"},
-              "messages": [{"role": "system", "content": SYSTEM + "\nintent is one of: " + ", ".join(INTENTS)},
-                           {"role": "user", "content": prompt}]},
-    )
+    gemini = settings.llm_provider == "gemini"
+    base = settings.llm_base_url or (GEMINI_URL if gemini else "https://api.openai.com/v1")
+    body = {"model": settings.llm_model or ("gemini-3.5-flash-lite" if gemini else ""), "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": SYSTEM + "\nintent is one of: " + ", ".join(INTENTS)},
+                         {"role": "user", "content": prompt}]}
+    if gemini:
+        body["reasoning_effort"] = "low"
+        body["response_format"] = {"type": "json_schema", "json_schema": {"name": "label", "strict": True, "schema": SCHEMA}}
+    for attempt in (1, 2):
+        res = httpx.post(f"{base}/chat/completions", timeout=12, headers={"Authorization": f"Bearer {settings.llm_api_key}"}, json=body)
+        if res.status_code < 500 or attempt == 2:
+            break
+        time.sleep(1)
     res.raise_for_status()
     data = res.json()
     usage = data.get("usage") or {}
@@ -78,6 +87,7 @@ def _openai_compatible(prompt: str) -> tuple[str, int, int]:
 
 def classify(masked_text: str, reason: str, today: str) -> Label | None:
     """Returns None on any failure. The agent then asks again instead of guessing."""
+    global last_result
     if not enabled():
         return None
     prompt = f"Today is {today}. The courier's reason was {reason}.\n<message>{masked_text[:600]}</message>"
@@ -88,9 +98,12 @@ def classify(masked_text: str, reason: str, today: str) -> Label | None:
         if data.get("intent") not in INTENTS:
             raise ValueError("unknown intent")
         days, slot, lang = data.get("days_from_today"), data.get("slot"), data.get("language")
+        last_result = "ok"
         return Label(data["intent"], days if isinstance(days, int) and 0 <= days <= 30 else None,
                      slot if slot in ("morning", "afternoon", "evening") else None,
                      lang if lang in ("en", "hinglish", "hi", "ta") else None, tin, tout)
     except Exception as exc:  # a model outage must never break a conversation
-        log.warning("model call failed: %s", type(exc).__name__)
+        status = getattr(getattr(exc, "response", None), "status_code", "")
+        last_result = f"failed: {type(exc).__name__} {status}".strip()
+        log.warning("model call %s", last_result)
         return None
