@@ -23,6 +23,15 @@ SLOT_STARTS = {"morning": 9, "afternoon": 12, "evening": 16}
 RESCUES = ("reattempt", "address", "prepaid")
 OUTCOME = {"reattempt": "reattempt", "address": "address_update", "prepaid": "prepaid", "rto": "rto"}
 MAX_MISSES = 3
+MENU = {"1": "want", "2": "address_bad", "3": "prepaid", "4": "cancel", "5": "human"}
+# What the desk should do first, by why the chat reached them.
+NEXT_STEP = [("change a booked", "Ask the TMS team to move the booking. Do not book a second one."), ("cancel a booked", "Ask the TMS team to cancel the booking first, then mark RTO."),
+             ("beyond the 3-day", "Agree a day inside the window, or hold the parcel at the hub."), ("already received", "Check the delivery scan with the courier. It may be delivered but not marked."),
+             ("already paid", "Check the payment with the brand before anyone asks this customer for cash."), ("product problem", "Pass to the brand. Promise nothing on refund or exchange."),
+             ("asked for a person", "Reply here first. They asked for a person and are waiting."), ("no reply", "Try one phone call, at a different time of day."),
+             ("stopped replying", "Their plan is not saved yet. Call to confirm it."), ("valid pincode", "Call for the pincode, then save the address here."),
+             ("after RTO", "Ask the TMS team if the return can still be stopped."), ("TMS did not accept", "Read the TMS message in the timeline, fix the detail and save again."),
+             ("address again", "Confirm the final address by phone, then ask the TMS team to change it.")]
 
 
 def last_day(today: date) -> date:
@@ -117,7 +126,14 @@ class Agent:
             return []
         st = conv["state"]
         p = parse(text, clock.now().date(), st.get("ask") if st.get("ask") in ("line1", "landmark", "pincode") else None)
+        if st.pop("menu", False) and (pick := re.fullmatch(r"\W*([1-5])\W*", norm(text))):
+            p = Parsed(text=text)
+            setattr(p, MENU[pick[1]], True)
         self.pick_language(conv, ship, p)
+        self.s.event(ship, "understood", conv["id"], meaning=p.meaning())
+        wish = {"day": p.when.day.isoformat() if p.when.day else None, "slot": p.when.slot,
+                "address": ", ".join(x for x in (p.address.line1, p.address.landmark, p.address.pincode) if x) if p.address else None}
+        st["wish"] = {**st.get("wish", {}), **{k: v for k, v in wish.items() if v}}
         if p.stop:
             return self.opt_out(conv, ship)
         if conv["mode"] == "human":
@@ -546,6 +562,10 @@ class Agent:
 
     # ------------------------------------------------------------ everything else
 
+    @staticmethod
+    def next_step(reason: str) -> str:
+        return next((step for words, step in NEXT_STEP if words in reason), "Read the last few messages, then reply here.")
+
     def handoff(self, conv: dict, ship: dict, st: dict, reason: str, key="handoff", before="") -> list[str]:
         st["draft"], st["ask"] = {}, None
         again = conv["status"] == "handoff"
@@ -585,6 +605,36 @@ class Agent:
             return self.handoff(conv, ship, st, "the agent could not move this forward")
         return [text]
 
+    def unclear(self, conv, ship, st, limit=MAX_MISSES) -> list[str]:
+        """We could not read it, so offer the choices as numbers."""
+        out = self.miss(conv, ship, st, f"{t('unclear', conv['lang'])} {t('menu', conv['lang'])}", limit)
+        st["menu"] = conv["status"] != "handoff"
+        return out
+
+    def quick_replies(self, conv: dict) -> list[str]:
+        """Buttons for the web chat. They only type for the customer: the reply is read like any other."""
+        st, lang, ask = conv["state"], conv["lang"], conv["state"].get("ask")
+        if conv["mode"] != "agent" or conv["status"] != "active":
+            return []
+        if st.get("menu"):
+            return [line.split(". ", 1)[1] for line in t("menu", lang).split("\n")[1:]]
+        if ask == "confirm" or st.get("suggest"):
+            return [t("q_yes", lang), t("q_no" if ask == "confirm" else "q_other", lang)]
+        if ask == "slot":
+            return [slot_text(s, lang).capitalize() for s in SLOT_STARTS]
+        if ask == "choice":
+            options = t("menu", lang).split("\n")
+            return [options[1][3:], options[4][3:]]
+        if ask == "landmark":
+            return [t("q_no_landmark", lang)]
+        today = clock.now().date()
+        first, second = next_day(today, None, 1), next_day(next_day(today, None, 1), None, 1)
+        times = [(first, "morning"), (first, "evening"), (second, "evening")] if second <= last_day(today) else [(first, "morning"), (first, "afternoon"), (first, "evening")]
+        plans = [f"{day_text(d, lang)}, {slot_text(s, lang)}" for d, s in times]
+        if ask == "cod":
+            return [t("menu", lang).split("\n")[3][3:], *plans[1:]]
+        return plans if ask == "when" else []
+
     def small_talk(self, conv: dict, ship: dict, st: dict, p: Parsed, prefix: str) -> list[str]:
         lang, ask = conv["lang"], st.get("ask")
         if conv["status"] == "closed":
@@ -613,12 +663,12 @@ class Agent:
             if p.deny:
                 st["draft"] = {"rto": True}
                 return self.confirm(conv, ship, st)
-            return self.miss(conv, ship, st, q)
+            return self.unclear(conv, ship, st) if not p.understood else self.miss(conv, ship, st, q)
         if ask == "cod":
             if p.cash or p.no_prepaid or p.want or p.deny:
                 st["ask"] = "when"
                 return [prefix + t("ask_when", lang)]
-            return self.miss(conv, ship, st, q)
+            return self.unclear(conv, ship, st) if not p.understood else self.miss(conv, ship, st, q)
         if p.deny and ask == "when" and not st["draft"]:
             st["ask"] = "choice"
             return [t("choice", lang)]
@@ -628,7 +678,9 @@ class Agent:
             return [prefix + q] if q else [t("all_set", lang)]
         if not ask:
             return self.miss(conv, ship, st, t("redirect", lang))
-        return self.miss(conv, ship, st, f"{t('unclear', lang)} {q}".strip())
+        if ask in ("line1", "landmark", "pincode", "slot"):  # a precise question is open, so repeat that one
+            return self.miss(conv, ship, st, f"{t('unclear', lang)} {q}".strip())
+        return self.unclear(conv, ship, st)
 
     # ------------------------------------------------------------ model fallback
 

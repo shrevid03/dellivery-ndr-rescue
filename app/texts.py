@@ -135,6 +135,18 @@ T: dict[str, dict[str, str]] = {
         EN: "No problem. What should I change?", HG: "Koi baat nahi. Kya badalna hai?",
         HI: "कोई बात नहीं। क्या बदलना है?", TA: "பரவாயில்லை. எதை மாற்ற வேண்டும்?"},
 
+    # ---- when a message is not clear: numbers work in any language and on any phone
+    "menu": {
+        EN: "Reply with a number:\n1. Deliver it again\n2. Change the address\n3. Pay online\n4. Send it back\n5. Talk to a person",
+        HG: "Number bhej dijiye:\n1. Dobara deliver karo\n2. Address badalna hai\n3. Online pay karna hai\n4. Wapas bhej do\n5. Kisi se baat karni hai",
+        HI: "एक नंबर भेजें:\n1. दोबारा डिलीवर करें\n2. पता बदलना है\n3. ऑनलाइन भुगतान करना है\n4. वापस भेज दो\n5. किसी से बात करनी है",
+        TA: "ஒரு எண்ணை அனுப்புங்கள்:\n1. மீண்டும் டெலிவரி வேண்டும்\n2. முகவரி மாற்ற வேண்டும்\n3. ஆன்லைனில் செலுத்துகிறேன்\n4. திருப்பி அனுப்புங்கள்\n5. ஒருவரிடம் பேச வேண்டும்"},
+    # ---- buttons in the web chat. Pressing one sends its text, so each must read back as what it says.
+    "q_yes": {EN: "Yes", HG: "Haan", HI: "हाँ", TA: "ஆம்"},
+    "q_no": {EN: "No, change it", HG: "Nahi, badalna hai", HI: "नहीं, बदलना है", TA: "இல்லை, மாற்ற வேண்டும்"},
+    "q_other": {EN: "Another day", HG: "Koi aur din", HI: "कोई और दिन", TA: "வேறு நாள்"},
+    "q_no_landmark": {EN: "No landmark", HG: "Koi landmark nahi", HI: "कोई लैंडमार्क नहीं", TA: "இல்லை"},
+
     # ---- read back before any write
     "c_reattempt": {
         EN: "Delivery on {day}, {slot}", HG: "Delivery {day}, {slot}",

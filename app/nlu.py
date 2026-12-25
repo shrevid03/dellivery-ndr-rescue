@@ -610,6 +610,21 @@ class Parsed:
                     or self.when.asap or self.when.any_slot or self.ask_lang)
 
 
+    def meaning(self) -> str:
+        """What we made of the message, in words for the desk's timeline."""
+        names = {"stop": "stop messages", "received": "already received", "paid": "already paid", "product": "product problem", "human": "wants a person",
+                 "abuse": "upset", "promise": "asks for money off", "not_ordered": "did not order it", "cancel": "cancel", "keep": "do not cancel",
+                 "prepaid": "pay online", "no_prepaid": "not online", "cash": "cash is ready", "address_ok": "address is right", "address_bad": "address is wrong",
+                 "later": "will reply later", "off_topic": "not about the delivery", "want": "wants delivery", "affirm": "yes", "deny": "no", "greet": "greeting", "thanks": "thanks"}
+        out = [words for flag, words in names.items() if getattr(self, flag)]
+        out += ["new address"] if self.address else []
+        out += [f"day {self.when.day:%a %d %b}"] if self.when.day else []
+        out += [f"{self.when.slot}"] if self.when.slot else []
+        out += ["later than we can book"] if self.when.far else []
+        out += [{"amount": "asks the amount", "who": "asks who we are", "order": "asks what it is", "when": "asks when", "why": "asks why it failed"}[self.info]] if self.info else []
+        return ", ".join(out) or "not clear"
+
+
 def parse(raw: str, today: date, expect: str | None = None) -> Parsed:
     t = repair(norm(raw))
     p = Parsed(text=raw, lang=detect_language(raw))

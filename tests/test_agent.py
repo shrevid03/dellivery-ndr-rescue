@@ -174,8 +174,8 @@ def test_brand_that_does_not_allow_prepaid(world, monkeypatch):
 def test_timeline_tells_the_whole_story(world):
     world.chat("14, MG Road, near City Mall, 400021", "yes", reason="ADDRESS_ISSUE")
     kinds = [e["kind"] for e in world.s.db.all("SELECT kind FROM events ORDER BY id")]
-    assert kinds == ["ndr_received", "conversation_started", "message_agent", "message_customer", "pincode_checked", "message_agent",
-                     "message_customer", "customer_confirmed", "write_requested", "write_done", "message_agent"]
+    assert kinds == ["ndr_received", "conversation_started", "message_agent", "message_customer", "understood", "pincode_checked", "message_agent",
+                     "message_customer", "understood", "customer_confirmed", "write_requested", "write_done", "message_agent"]
 
 
 def test_patterns_flag_a_real_cluster_and_ignore_noise(world):
