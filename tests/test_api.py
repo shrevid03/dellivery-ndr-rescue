@@ -72,6 +72,19 @@ def test_desk_can_take_over_reply_and_book(web):
     assert (m["contacted"], m["rescued"], m["rescued_pct"]) == (1, 1, 100.0)
 
 
+def test_a_yes_after_the_desk_hands_back_gets_an_answer(web):
+    cid = start(web).json()["conversation_id"]
+    url = f"/api/eval/conversations/{cid}/messages"
+    web.http.post(url, json={"text": "tomorrow evening"})
+    web.http.post(f"/api/console/conversations/{cid}/takeover")
+    web.http.post(f"/api/console/conversations/{cid}/handback")
+    assert web.http.post(url, json={"text": "yes"}).json()["messages"]
+    assert web.tms.ships["AWB1"]["reattempts"] == []
+    web.http.post(url, json={"text": "tomorrow evening"})
+    web.http.post(url, json={"text": "yes"})
+    assert len(web.tms.ships["AWB1"]["reattempts"]) == 1
+
+
 def test_console_needs_a_password_when_one_is_set(web, monkeypatch):
     monkeypatch.setattr(settings, "console_password", "s3cret")
     assert web.http.get("/api/console/metrics").status_code == 401

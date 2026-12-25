@@ -250,7 +250,10 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         with service.lock("conv:" + cid):
             conv, ship = with_conv(cid)
             st = conv["state"]
-            st.update(draft={}, misses=0, ask=st.get("ask") or "when")
+            # The draft is dropped, so a question about it can no longer be answered with a yes.
+            ask = st.get("ask")
+            ask = "address" if ask in ("line1", "landmark", "pincode") else ask
+            st.update(draft={}, misses=0, ask=ask if ask in ("address", "choice", "cod") else "when")
             service.set_conv(conv, mode="agent", state=st, status="active" if conv["status"] == "handoff" else conv["status"], handoff_reason=None)
             service.event(ship, "handed_back_to_agent", cid)
         return {"ok": True}

@@ -1,5 +1,7 @@
 # Dellivery NDR rescue
 
+**Live:** https://ndr-rescue-nhwn.onrender.com (free host, so the first visit can take about a minute)
+
 An agent that messages customers after a failed delivery, in English, Hinglish, Hindi or Tamil, fixes the problem, and writes the result to the transport system (TMS). The NDR desk watches every chat in a console and can take over.
 
 - **Ops console:** `/`
@@ -64,7 +66,7 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
-| Unit and API tests | `python -m pytest` | 232 pass, on SQLite and Postgres |
+| Unit and API tests | `python -m pytest` | 233 pass, on SQLite and Postgres |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |
