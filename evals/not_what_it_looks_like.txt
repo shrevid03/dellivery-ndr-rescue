@@ -1,0 +1,88 @@
+# Sentences that contain alarming words but do not mean it. Format: must-not-set flags | sentence
+# Read by tests/test_reading.py. A wrong STOP or a wrong cancel loses a customer, so these matter most.
+stop,cancel | I did not get any message from you
+stop,cancel | no message came before the delivery boy
+stop,cancel | mujhe koi message nahi aaya
+stop,cancel | aapka message samajh nahi aaya
+stop,cancel | मुझे कोई मैसेज नहीं आया
+stop,cancel | எனக்கு எந்த மெசேஜும் வரவில்லை
+stop,cancel | please send me a message before coming
+stop,cancel | call or message me when you reach
+stop,cancel | the bus stop is near my house
+stop,cancel | don't stop the delivery, I want it
+stop,cancel | don't cancel it please
+stop,cancel | cancel mat karna bhai
+stop,cancel | रद्द मत करना
+stop,cancel | I do not want to return it
+stop,cancel | wapas mat bhejna, mujhe chahiye
+stop,cancel | I can't come tomorrow, please come wednesday morning
+stop,cancel | not in the morning please
+stop,cancel | I will not be home in the morning, come in the evening
+stop,cancel | kal nahi, parso aana
+stop,cancel | subah nahi shaam ko
+stop,cancel | I won't be there but my wife will take it tomorrow evening
+stop,cancel | my number is not working, use another number
+stop,cancel | don't call this number, call my husband
+stop,cancel | is number par call mat karna, dusre number par karna
+stop,cancel | there is no lift, please call from downstairs
+stop,cancel | don't send it to the old address
+stop,cancel | purane address par mat bhejna
+stop,cancel | I didn't refuse the parcel
+stop,cancel | nobody called me
+stop,cancel | no one came to my house
+stop,cancel | mere ghar koi nahi aaya
+stop,cancel | मेरे घर कोई नहीं आया
+stop,cancel | என் வீட்டுக்கு யாரும் வரவில்லை
+stop,cancel | delivery boy ne call nahi kiya
+stop,cancel | डिलीवरी बॉय ने कॉल नहीं किया
+stop,cancel | aapne call nahi kiya
+stop,cancel | I don't have cash
+stop,cancel | paise nahi hai abhi
+stop,cancel | मेरे पास पैसे नहीं हैं अभी
+stop,cancel | கையில் பணம் இல்லை
+stop,cancel | I don't have a landmark
+stop,cancel | I don't know the pincode
+stop,cancel | that is not my address
+stop,cancel | yeh mera address nahi hai
+stop,cancel | நான் வீட்டில் இல்லை
+stop,cancel | main ghar par nahi hu
+stop,cancel | I need it urgently, don't delay
+stop,cancel | don't leave it with the neighbour
+stop,cancel | don't worry, tomorrow evening is fine
+stop,cancel | bas kal shaam tak bhej do
+stop,cancel | बस कल शाम तक भेज दो
+stop,cancel | it's not urgent, wednesday is ok
+stop,cancel | I don't need a call, just come tomorrow evening
+received,paid | when will it be delivered
+received,paid | parcel kab aayega
+received,paid | nobody has come yet
+received,paid | your delivery boy came when I was out
+received,paid | delivery boy aaya tha par main bahar tha
+received,paid | कूरियर वाला आया था, मैं बाहर था
+received,paid | கூரியர் வந்தார், நான் வெளியே இருந்தேன்
+received,paid | I have not received it
+received,paid | mujhe parcel nahi mila
+received,paid | I will pay when it comes
+received,paid | paise de dunga jab aaoge
+received,paid | my mother will collect it tomorrow morning
+received,paid | kal bhai le lega
+received,paid | I got your message
+received,paid | I got a call from the courier yesterday
+received,paid | I have changed my phone number
+received,paid | mera account block ho gaya hai
+promise,abuse | bring change for 500
+promise,abuse | is it cash or online
+promise,abuse | the building is behind the bank
+promise,abuse | come a bit later in the evening
+promise,abuse | thoda late aana kal
+promise,abuse | extra time lagega kya
+promise,abuse | please ring the bell, give me two minutes
+promise,abuse | kam se kam call to karte
+product,human | leave it at the open gate
+product,human | the gate will be open tomorrow evening
+product,human | I live alone, come in the evening
+product,human | someone will be at home tomorrow evening
+product,human | koi ghar pe rahega kal shaam
+later,cancel | come later tomorrow, evening is best
+later,cancel | tomorrow evening after my meeting
+later,cancel | kal der se aana, shaam ko

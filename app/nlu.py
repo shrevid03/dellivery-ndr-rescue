@@ -8,6 +8,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from . import concepts
 from .spelling import repair
 
 DEV, TAM = "\u0900-\u097F", "\u0B80-\u0BFF"
@@ -302,7 +303,7 @@ ADDR_OK = re.compile(
     r"(?:पता|एड्रेस) (?:बिल्कुल |तो )*(?:सही|ठीक|वही)|வिलासம்|முகவரி (?:சரி|அதே)|அதே முகவரி|address same")
 ADDR_BAD = re.compile(r"(?:address|addr|pata) (?:\w+ ){0,2}(?:wrong|incorrect|galat|incomplete|adhura|change)|(?:wrong|galat|change|update|"
                       r"different|new|naya) (?:my |the |delivery )*(?:address|pata)|पता (?:\S+ )?(?:गलत|अधूरा|बदल)|एड्रेस (?:गलत|बदल)|"
-                      r"முகவரி (?:தவறு|மாற்ற|தப்பு)|not (?:my|the correct) address|address (?:badal|change)")
+                      r"முகவரி (?:தவறு|மாற்ற|தப்பு)|not (?:my|the correct) address|(?:to|at) (?:my|the) office|office (?:pe|par|mein|me) (?:bhej|deliver|de)|ऑफिस (?:पर|में) (?:भेज|दे)|ஆபீஸு?க்கு (?:அனுப்ப|கொண்டு)|address (?:badal|change)")
 LEAD = [re.compile(p, re.I) for p in (
     r"^(?:hi|hello|hey|sorry|no|yes|ok|okay|haan|ha|nahi|ji|namaste|please|pls|actually|sir|madam|bhaiya|माफ़? ?कीजिए|नमस्ते|हाँ|जी|மன்னிக்கவும்|வணக்கம்)[\s,.!]+",
     r"^(?:the |my |mera |your |delivery )*(?:address|addr|pata)\s+(?:is |was |hai |given is )*(?:wrong|incorrect|incomplete|galat|adhura|not correct|not right)(?:\s+(?:hai|tha|diya|given))*[\s.,!:;-]*",
@@ -463,7 +464,7 @@ STOP_MSG = re.compile(
     r"\bstop\b[^.!?]{0,20}(?:messag|sending|texting|contact|whatsapp|\bmsg|\bsms|bhejna|calling|bothering|spam|notif|chat)|"
     r"(?:don't|do not|dont|never|no more|stop)\s+(?:\w+\s+)?(?:message|msg|text|contact|whatsapp|sms|spam|messages|texts)\b|"
     r"\bunsubscribe\b|\bopt(?:ing)?[\s-]?(?:me )?out\b|remove (?:my|this) (?:number|no)|(?:delete|hatao|remove) (?:my |mera )?number|"
-    r"(?:message|msg|messages|sms|whatsapp)\s*(?:karna |bhejna |bhejne |krna |aana )?(?:mat|band|bandh|na)\s*(?:karo|kro|bhejo|bhejna|kar do|kijiye|kare)?|"
+    r"(?:message|msg|messages|sms|whatsapp)\s*(?:karna |bhejna |bhejne |krna |aana )?(?:mat|band|bandh|na)(?![\w])\s*(?:karo|kro|bhejo|bhejna|kar do|kijiye|kare)?|"
     r"(?:mat|na) (?:bhejo|karo|kijiye) (?:message|msg)|bhejna band|मैसेज (?:करना |भेजना )?(?:मत|बंद|न )|(?:मैसेज|संदेश) (?:न|मत|नहीं) भेज|"
     r"भेजना बंद|मैसेज नहीं चाहिए|(?:மெசேஜ|செய்தி|குறுஞ்செய்தி|மெசெஜ்)\S* ?(?:அனுப்பாதீ|அனுப்ப வேண்டாம்|வேண்டாம்|நிறுத்த)|"
     r"(?:ye|yeh) sab band kar|band kar\w* (?:ye|yeh) sab|^\W*band kar(?:o|do| do)\W*$|message anuppa ?(?:dheenga|thinga|vendam)|"
@@ -487,7 +488,7 @@ ABUSE_TA = re.compile(r"பயனற்ற|முட்டாள்|தொல்
 PROMISE = re.compile(
     r"discount|\brefund\w*|cash\s?back|coupon|voucher|promo|\boffer\b|free delivery|deliver\w* (?:it )?free|for free|\bfree (?:me|mein|gift)|compensat|"
     r"\d+\s*(?:%|percent|pct)|(?:reduce|less|lower|kam|km) (?:the )?(?:price|amount|rate|karo|kar do|kardo)|(?:price|paisa|paise|rate|amount) (?:kam|less)|"
-    r"paisa? wapa?s|paise wapa?s|छूट|डिस्काउंट|रिफंड|पैसे? वापस|कम कर|मुफ्त|कैशबैक|தள்ளுபடி|பணத்தை? திரும்ப|பணம் திரும்ப|டிஸ்கவுண்ட்|இலவச|ரீஃபண்ட்|"
+    r"paisa? wapa?s|paise wapa?s|छूट|डिस्काउंट|रिफंड|पैसे? वापस|कम कर|मुफ्त|कैशबैक|தள்ளுபடி|பணத்தை? திரும்ப|பணம் திரும்ப|(?:பணம்|காசு) திருப்பி|(?:kaasu|panam) thiruppi|(?:paise|paisa|पैसे) (?:lauta|लौटा)|(?:my |the )money back|டிஸ்கவுண்ட்|இலவச|ரீஃபண்ட்|"
     r"ரிஃபண்ட்|thallupadi|\bwaive|concession|bargain|\bsasta\b|money off|best price|(?:thod\w*|kuch|bahut|aur) (?:paise |price |rate )?kam\b|kam (?:karo|kar do|kardo|karke)|"
     r"(?:delivery |shipping |cod )?charges? (?:hata|maa?f|nahi|remove|mat|na )|(?:remove|no) (?:the )?(?:delivery|shipping|cod) (?:charge|fee)|"
     r"सस्ता|(?:पैसे|दाम|कीमत|रेट) (?:\S+ )?कम|कम (?:पैसे|दाम|कीमत)|चार्ज (?:हटा|माफ)|(?:விலை|பணம்|காசு|ரேட்)\S* (?:\S+ )?(?:குறை|கம்மி)|குறைத்து|கம்மி|vilai kurai\w*|kammi")
@@ -498,8 +499,8 @@ KEEP = re.compile(
     r"(?:रद्द|कैंसल|कैंसिल|वापस) (?:मत|नहीं|न )|ரத்து செய்யாதீ|ரத்து செய்ய வேண்டாம்|(?:maine|i) (?:never |cancel nahi |didn't )?refused? nahi|(?:didn't|never|did not) refuse|"
     r"mana nahi kiya|मना नहीं किया|மறுக்கவில்லை|return (?:mat|nahi)|wapa?s mat|(?:thiruppi|thirumba|return|cancel) (?:\w+)a+d+h?(?:ee|i)nga|திருப்பி அனுப்பாதீ|திருப்பி அனுப்ப வேண்டாம்|don't (?:send|take) (?:it )?back|(?:by|galti se) mistake refus\w*")
 NOT_ORDERED = re.compile(
-    r"(?:never|not|didn't|did not|dint|didnt|haven't|have not)\s+(?:\w+\s+)?(?:order|place|book|bought|buy|purchas)\w*|(?:isn't|is not|not) (?:my|mine)(?: order| parcel)?\b|"
-    r"order (?:hi |toh |to |kabhi |maine |humne )*(?:nahi|nhi|nahin) (?:kiya|kia|diya|kari|ki)|nahi (?:kiya|mangaya|mangwaya)|(?:mang(?:wa|a)ya|manga?ya|order kiya|order kia) (?:hi |toh? |bhi |kuch )*(?:nahi|nhi|nahin)|(?:nahi|nhi) order|"
+    r"(?:never|not|didn't|did not|dint|didnt|haven't|have not)\s+(?:\w+\s+)?(?:order|place|book|bought|buy|purchas)\w*|(?:isn't|is not|not) (?:mine|my (?:order|parcel|package|item|product|delivery))\b|"
+    r"order (?:hi |toh |to |kabhi |maine |humne )*(?:nahi|nhi|nahin) (?:kiya|kia|diya|kari|ki)|nahi (?:mangaya|mangwaya)|order(?: \w+){0,2} (?:nahi|nhi) kiya|^\W*(?:maine |humne )?(?:nahi|nhi) kiya\b|(?:mang(?:wa|a)ya|manga?ya|order kiya|order kia) (?:hi |toh? |bhi |kuch )*(?:nahi|nhi|nahin)|(?:nahi|nhi) order|"
     r"ऑर्डर (?:ही |तो |कभी )*नहीं (?:किया|दिया|की)|(?:आर्डर|ऑडर) नहीं|नहीं (?:मंगाया|मंगवाया|मँगवाया|मँगाया)|(?:मंगाया|मंगवाया|मँगवाया|मँगाया|ऑर्डर किया|आर्डर किया) (?:ही |तो |भी )*नहीं|நான் (?:இதை |இந்த )?ஆர்டர் செய்யவில்லை|ஆர்டர் (?:\S+ )?(?:இல்லை|செய்யவே இல்லை)|ஆர்டர் (?:செய்யவில்லை|செய்யல|பண்ணல|பண்ணவில்லை|போடவில்லை)|"
     r"order (?:pann?ala|pannave illa|seiyala)|wrong person|mera (?:order |parcel )?nahi hai|मेरा (?:ऑर्डर |पार्सल )?नहीं है|no such order")
 CANCEL = re.compile(
@@ -536,8 +537,9 @@ HUMAN = re.compile(r"\b(?:human|real person|agent|executive|supervisor|manager|r
 LATER = re.compile(r"(?:tell|let) (?:you|u) (?:know )?later|will (?:tell|confirm|let you know|reply|message)(?: you)?(?: later)?|let me (?:check|ask|see|think|confirm)|(?:check|ask) (?:with|karke|my) |baad (?:mein|me) (?:bat|bol|repl)|bata(?:unga|ungi|ta hu|ti hu)|"
                    r"puch ke|pooch ?kar|soch ?(?:ke|kar)|(?:give me|need) (?:some|a|few) (?:time|min\w*|hour\w*)|one (?:min|sec)\w*|\bwait\b|ruk(?:o|iye)|busy (?:now|right|abhi)|not sure|बाद में|पूछ ?कर|सोच ?कर|बताऊंगा|बताऊँगा|பிறகு சொல்|அப்புறம்|கேட்டு சொல்|appuram")
 INFO = [
+    ("order", re.compile(r"(?:kahan|kaha|कहाँ|कहां) (?:se|से) (?:aaya|आया)|(?:yaad|याद) (?:nahi|नहीं)|(?:don't|dont|not) remember|ஞாபகம் இல்ல")),
     ("amount", re.compile(r"how much|\bamount\b|\bprice\b|\bcost\b|kitn[ae] (?:hai|ka|paisa|paise|rupa\w*|dena|ki)?|कितन[ेा]|எவ்வளவு|evvalavu|total bill")),
-    ("who", re.compile(r"who (?:are you|is this|r u|this)|is (?:this|it) (?:a )?(?:scam|fraud|fake|spam|real|genuine)|scam|\bkaun (?:hai|ho|hain|bol)|aap kaun|tum kaun|कौन (?:हो|हैं|है|बोल)|आप कौन|யார் (?:நீ|நீங்க|இது|பேச)|நீங்கள் யார்|yaaru|are you (?:a )?(?:bot|robot|human|ai)|my number")),
+    ("who", re.compile(r"(?:number|contact|नंबर|நம்பர்)\S* (?:\S+ ){0,2}?(?:kahan|kaha|कहाँ|कहां|kaise|कैसे|எப்படி|epdi)|who (?:are you|is this|r u|this)|is (?:this|it) (?:a )?(?:scam|fraud|fake|spam|real|genuine)|scam|\bkaun (?:hai|ho|hain|bol)|aap kaun|tum kaun|कौन (?:हो|हैं|है|बोल)|आप कौन|யார் (?:நீ|நீங்க|இது|பேச)|நீங்கள் யார்|yaaru|are you (?:a )?(?:bot|robot|human|ai)|my number")),
     ("order", re.compile(r"(?:which|what|kaun ?sa|kya|konsa|kaunsi) (?:order|parcel|item|product|package|delivery|is (?:this|it)\b|hai)|what (?:did i order|order|was it)|order details|(?:order|parcel) (?:kya|kaun|konsa)|kiska (?:order|parcel)|tracking|"
                          r"कौन ?सा (?:ऑर्डर|पार्सल)|क्या (?:ऑर्डर|है|सामान)|किसका|எந்த (?:ஆர்டர்|பார்சல்|பொருள்)|என்ன (?:ஆர்டர்|பொருள்|பார்சல்)|entha order|enna order")),
     ("when", re.compile(r"when (?:will|is|are|can|do)|where is|status|kab (?:aa|mil|tak|del|ho)|kahan (?:hai|h\b)|कब|कहाँ|कहां|எப்போது|எங்கே|eppo (?:varum|kidaikkum)|enga irukku")),
@@ -626,6 +628,8 @@ def parse(raw: str, today: date, expect: str | None = None) -> Parsed:
     p.stop = bool(STOP_ONLY.match(t) or (STOP_MSG.search(t) and not place)
                   or (STOP_CAPS.search(raw) and not raw.isupper() and not place)
                   or (raw.isupper() and re.match(r"^\W*STOP\b", raw)))
+    if p.stop and re.search(r"(?:don't|dont|do not|never) stop", t):
+        p.stop, p.want = False, True
     if p.stop and re.search(r"stop (?:the |my |this )?(?:order|delivery|parcel|shipment)|order stop", t) and not STOP_MSG.search(t):
         p.stop, p.cancel = False, True
 
@@ -639,6 +643,8 @@ def parse(raw: str, today: date, expect: str | None = None) -> Parsed:
     # "Not tomorrow, Friday" turns down a day, not the order.
     if p.cancel and not p.not_ordered and p.when.day and not re.search(r"cancel|return|wapa?s|रद्द|वापस|ரத்து|திருப்பி", t):
         p.cancel = False
+    if p.promise and re.search(r"(?:kaasu|panam|காசு|பணம்) (?:thiruppi|திருப்பி)|money back", t):
+        p.cancel = p.not_ordered
     p.no_prepaid = bool(NO_PREPAID.search(t))
     p.paid = bool(PAID.search(t))
     p.prepaid = bool(PREPAID.search(t)) and not p.no_prepaid and not p.paid
@@ -657,4 +663,46 @@ def parse(raw: str, today: date, expect: str | None = None) -> Parsed:
     p.greet, p.thanks = bool(GREET.match(t)), bool(THANKS.match(t))
     if OFF_TOPIC.search(t) and not p.when.slot and not p.address and not re.search(r"deliver|parcel|order|bhej|पार्सल|ऑर्डर|ஆர்டர்", t):
         p.off_topic, p.info, p.when, p.want = True, None, When(), False
+    if not p.address and expect is None:
+        by_meaning(p, t)
     return p
+
+
+INFO_NAMES = ("order", "when", "who")
+
+
+def by_meaning(p: Parsed, t: str) -> None:
+    """Fills in the intent when the rules found nothing they can act on.
+
+    A bare yes, no, day or greeting is already clear. Weak signals inside a longer sentence
+    ("too late now, I got one at the mall") are not, so those are read again by meaning.
+    """
+    sure = (p.stop or p.abuse or p.promise or p.cancel or p.keep or p.prepaid or p.no_prepaid or p.paid or p.received or p.product
+            or p.human or p.address_ok or p.address_bad or p.ask_lang or p.off_topic or p.note)
+    long = len(re.findall(rf"[{WORD}]+", t)) >= 3
+    if sure or (p.understood and not long):
+        # Asking to be left alone outranks everything except a clearer reading of the same words.
+        if p.stop or not (p.cancel or p.want) or concepts.read(t) != "stop":
+            return
+        p.cancel = p.not_ordered = False
+    got = concepts.read(t)
+    if got is None:
+        return
+    settled = p.when.day or p.when.slot  # "tomorrow evening, I'll take it" is about the day
+    if settled and got not in ("stop", "received", "paid", "abuse", "promise", "cash", "prepaid", "address_bad"):
+        return
+    if got in INFO_NAMES:
+        p.info = p.info if p.info not in (None, "amount") else got
+    elif got == "never_ordered":
+        p.cancel = p.not_ordered = True
+        p.want = p.affirm = p.deny = False
+    else:
+        setattr(p, got, True)
+        if got == "cancel":
+            p.want = p.affirm = p.deny = p.later = False
+        if got in ("paid", "received", "promise", "prepaid", "who"):
+            p.info = None
+        if got in ("received", "paid"):
+            p.when = When()
+        if got == "off_topic":
+            p.want, p.info = False, None
