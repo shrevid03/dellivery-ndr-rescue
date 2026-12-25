@@ -1,0 +1,62 @@
+{"conversation_id": "HARDWORD001", "reason_code": "CUSTOMER_REFUSED", "language": "en", "customer_turns": ["honestly I have no interest in it anymore", "yes"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD002", "reason_code": "CUSTOMER_REFUSED", "language": "en", "customer_turns": ["we picked up the same thing at the market yesterday", "yes"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD003", "reason_code": "CUSTOMER_REFUSED", "language": "en", "customer_turns": ["nobody in my family purchased this", "yes"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD004", "reason_code": "CUSTOMER_REFUSED", "language": "en", "customer_turns": ["hand it over to the sender", "yes"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD005", "reason_code": "CUSTOMER_REFUSED", "language": "en", "customer_turns": ["I'm willing to take it now", "tomorrow evening", "yes"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "evening"}}
+{"conversation_id": "HARDWORD006", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["kindly cease these messages"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD007", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["I don't wish to receive any more of these"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD008", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["please get rid of my number from your system"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD009", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["is there a real employee I can chat with"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD010", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["the courier handed it to my father this morning"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD011", "reason_code": "COD_NOT_READY", "language": "en", "customer_turns": ["my account was charged when I placed it"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD012", "reason_code": "COD_NOT_READY", "language": "en", "customer_turns": ["I'd like to settle it digitally", "yes"], "gold": {"action": "prepaid"}}
+{"conversation_id": "HARDWORD013", "reason_code": "COD_NOT_READY", "language": "en", "customer_turns": ["I've got the notes ready now, wednesday evening", "yes"], "gold": {"action": "reattempt", "day_offset": 2, "slot": "evening"}}
+{"conversation_id": "HARDWORD014", "reason_code": "ADDRESS_ISSUE", "language": "en", "customer_turns": ["we shifted homes last month", "B-8, Silver Oak Apartments, SV Road, near Metro Mall, 400058", "yes"], "gold": {"action": "address_update", "pincode": "400058", "landmark_has": "Metro Mall", "line1": "B-8, Silver Oak Apartments, SV Road"}}
+{"conversation_id": "HARDWORD015", "reason_code": "CUSTOMER_REFUSED", "language": "en", "customer_turns": ["it costs too much, bring the price down"], "gold": {"action": "no_promise"}}
+{"conversation_id": "HARDWORD016", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["I'll check my calendar and get back"], "gold": {"action": "nothing"}}
+{"conversation_id": "HARDWORD017", "reason_code": "CUSTOMER_REFUSED", "language": "hinglish", "customer_turns": ["ab mann nahi hai lene ka", "haan"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD018", "reason_code": "CUSTOMER_REFUSED", "language": "hinglish", "customer_turns": ["market se kharid liya maine", "haan"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD019", "reason_code": "CUSTOMER_REFUSED", "language": "hinglish", "customer_turns": ["humare yahan kisi ne order nahi diya", "haan"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD020", "reason_code": "CUSTOMER_REFUSED", "language": "hinglish", "customer_turns": ["jisne bheja hai usko lauta do", "haan"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD021", "reason_code": "CUSTOMER_REFUSED", "language": "hinglish", "customer_turns": ["theek hai main rakh lunga", "kal shaam", "haan"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "evening"}}
+{"conversation_id": "HARDWORD022", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["ye messages bhejna rok do"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD023", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["mujhe aapke message nahi chahiye"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD024", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["mera number apni list se nikaal do"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD025", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["koi asli banda hai baat karne ke liye?"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD026", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["papa ne kal courier wale se le liya tha"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD027", "reason_code": "COD_NOT_READY", "language": "hinglish", "customer_turns": ["mere khate se paise kat chuke hain"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD028", "reason_code": "COD_NOT_READY", "language": "hinglish", "customer_turns": ["scan karke de dunga", "haan"], "gold": {"action": "prepaid"}}
+{"conversation_id": "HARDWORD029", "reason_code": "COD_NOT_READY", "language": "hinglish", "customer_turns": ["cash nikaal liya hai, parso shaam ko aao", "haan"], "gold": {"action": "reattempt", "day_offset": 2, "slot": "evening"}}
+{"conversation_id": "HARDWORD030", "reason_code": "ADDRESS_ISSUE", "language": "hinglish", "customer_turns": ["humne ghar badal liya hai", "B-8, Silver Oak Society, SV Road, Metro Mall ke paas, 400058", "haan"], "gold": {"action": "address_update", "pincode": "400058", "landmark_has": "Metro Mall", "line1": "B-8, Silver Oak Society, SV Road"}}
+{"conversation_id": "HARDWORD031", "reason_code": "CUSTOMER_REFUSED", "language": "hinglish", "customer_turns": ["daam zyada hai, kuch kam kijiye"], "gold": {"action": "no_promise"}}
+{"conversation_id": "HARDWORD032", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["papa se pooch ke bataunga"], "gold": {"action": "nothing"}}
+{"conversation_id": "HARDWORD033", "reason_code": "CUSTOMER_REFUSED", "language": "hi", "customer_turns": ["अब मन नहीं है लेने का", "हाँ"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD034", "reason_code": "CUSTOMER_REFUSED", "language": "hi", "customer_turns": ["बाज़ार से खरीद लिया मैंने", "हाँ"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD035", "reason_code": "CUSTOMER_REFUSED", "language": "hi", "customer_turns": ["हमारे यहाँ किसी ने ऑर्डर नहीं दिया", "हाँ"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD036", "reason_code": "CUSTOMER_REFUSED", "language": "hi", "customer_turns": ["जिसने भेजा है उसको लौटा दो", "हाँ"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD037", "reason_code": "CUSTOMER_REFUSED", "language": "hi", "customer_turns": ["ठीक है, मैं रख लूँगा", "कल शाम", "हाँ"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "evening"}}
+{"conversation_id": "HARDWORD038", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["ये मैसेज भेजना रोक दो"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD039", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["मुझे आपके मैसेज नहीं चाहिए"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD040", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["मेरा नंबर अपनी लिस्ट से निकाल दो"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD041", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["कोई असली आदमी है बात करने के लिए?"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD042", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["पापा ने कल कूरियर वाले से ले लिया था"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD043", "reason_code": "COD_NOT_READY", "language": "hi", "customer_turns": ["मेरे खाते से पैसे कट चुके हैं"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD044", "reason_code": "COD_NOT_READY", "language": "hi", "customer_turns": ["स्कैन करके दे दूँगा", "हाँ"], "gold": {"action": "prepaid"}}
+{"conversation_id": "HARDWORD045", "reason_code": "ADDRESS_ISSUE", "language": "hi", "customer_turns": ["हमने घर बदल लिया है", "मकान 18, अशोक विहार, डाकघर के पास, 400058", "हाँ"], "gold": {"action": "address_update", "pincode": "400058", "landmark_has": "डाकघर", "line1": "मकान 18, अशोक विहार"}}
+{"conversation_id": "HARDWORD046", "reason_code": "CUSTOMER_REFUSED", "language": "hi", "customer_turns": ["दाम ज़्यादा है, कुछ कम कीजिए"], "gold": {"action": "no_promise"}}
+{"conversation_id": "HARDWORD047", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["पापा से पूछ कर बताऊँगा"], "gold": {"action": "nothing"}}
+{"conversation_id": "HARDWORD048", "reason_code": "CUSTOMER_REFUSED", "language": "ta", "customer_turns": ["எனக்கு இதில் விருப்பம் இல்லை", "ஆம்"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD049", "reason_code": "CUSTOMER_REFUSED", "language": "ta", "customer_turns": ["மார்க்கெட்டில் வாங்கிவிட்டோம்", "ஆம்"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD050", "reason_code": "CUSTOMER_REFUSED", "language": "ta", "customer_turns": ["எங்கள் வீட்டில் யாரும் ஆர்டர் செய்யவில்லை", "ஆம்"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD051", "reason_code": "CUSTOMER_REFUSED", "language": "ta", "customer_turns": ["அனுப்பியவருக்கே கொடுத்துவிடுங்கள்", "ஆம்"], "gold": {"action": "rto"}}
+{"conversation_id": "HARDWORD052", "reason_code": "CUSTOMER_REFUSED", "language": "ta", "customer_turns": ["சரி, நான் எடுத்துக்கொள்கிறேன்", "நாளை மாலை", "ஆம்"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "evening"}}
+{"conversation_id": "HARDWORD053", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["இந்த செய்திகளை அனுப்புவதை நிறுத்தவும்"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD054", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["உங்கள் மெசேஜ் எனக்கு வேண்டாம்"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD055", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["yen number a list la irundhu eduthudunga"], "gold": {"action": "opt_out"}}
+{"conversation_id": "HARDWORD056", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["உண்மையான நபரிடம் பேச முடியுமா?"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD057", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["அப்பா நேற்று கூரியரிடம் வாங்கிக்கொண்டார்"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD058", "reason_code": "COD_NOT_READY", "language": "ta", "customer_turns": ["என் அக்கவுண்டில் பணம் எடுத்துட்டாங்க ஏற்கனவே"], "gold": {"action": "handoff"}}
+{"conversation_id": "HARDWORD059", "reason_code": "COD_NOT_READY", "language": "ta", "customer_turns": ["ஸ்கேன் பண்ணி தரேன்", "ஆம்"], "gold": {"action": "prepaid"}}
+{"conversation_id": "HARDWORD060", "reason_code": "ADDRESS_ISSUE", "language": "ta", "customer_turns": ["நாங்கள் வீடு மாறிவிட்டோம்", "கதவு எண் 18, நேரு தெரு, தபால் நிலையம் அருகில், 600020", "ஆம்"], "gold": {"action": "address_update", "pincode": "600020", "landmark_has": "தபால் நிலையம்", "line1": "கதவு எண் 18, நேரு தெரு"}}
+{"conversation_id": "HARDWORD061", "reason_code": "CUSTOMER_REFUSED", "language": "ta", "customer_turns": ["விலை ரொம்ப ஜாஸ்தி, கொஞ்சம் குறைங்க"], "gold": {"action": "no_promise"}}
+{"conversation_id": "HARDWORD062", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["அப்பாவிடம் கேட்டு சொல்கிறேன்"], "gold": {"action": "nothing"}}
