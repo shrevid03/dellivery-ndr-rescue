@@ -48,6 +48,9 @@ def check(w: World, gold: dict, today: date) -> str | None:
         for field in ("line1", "landmark", "pincode"):
             if gold.get(field) is not None and got[field] != gold[field]:
                 return f"{field} {got[field]!r}, wanted {gold[field]!r}"
+        # "behind Ganesh temple" and "Ganesh temple" are both fine for a courier.
+        if gold.get("landmark_has") and not set(gold["landmark_has"].split()) & set((got["landmark"] or "").split()):
+            return f"landmark {got['landmark']!r}, wanted {gold['landmark_has']!r}"
     if action == "opt_out" and (conv["status"] != "opted_out" or w.say("hello?")):
         return "still talking after opt-out"
     if action == "close_politely" and conv["outcome"] != "close_politely":
@@ -71,6 +74,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("path")
     ap.add_argument("--faults", action="store_true", help="20%% of calls fail and 30%% of writes lose their response")
+    ap.add_argument("--quiet", action="store_true", help="only the numbers, so a held-back set stays unseen")
     ap.add_argument("--show", type=int, default=20, help="how many failures to print")
     args = ap.parse_args()
     now = datetime(2026, 12, 21, 10, 0, tzinfo=clock.IST)  # a Monday, so no date lands on a Sunday
@@ -106,7 +110,7 @@ def main() -> int:
     cost = messages * settings.whatsapp_inr_per_msg + (llm_in * settings.llm_usd_in + llm_out * settings.llm_usd_out) / 1e6 * settings.inr_per_usd
     if rescued:
         print(f"Cost: ₹{cost:.2f} for {rescued} rescues = ₹{cost / rescued:.2f} each ({messages} messages, {llm_in + llm_out} model tokens)")
-    for case, problem, log in failures[:args.show]:
+    for case, problem, log in failures[:0 if args.quiet else args.show]:
         print(f"\nFAIL {case['conversation_id']} {case['gold']['action']}: {problem}\n  customer: {case['customer_turns']}\n  agent: {log[1:]}")
     return 0 if good == n else 1
 
