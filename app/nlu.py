@@ -8,6 +8,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from .spelling import repair
+
 DEV, TAM = "\u0900-\u097F", "\u0B80-\u0BFF"
 WORD = rf"\w{DEV}{TAM}"
 
@@ -44,14 +46,14 @@ HINGLISH = rx("hai", "hain", "nahi+n?", "nhi", "kal", "parso+n?", "haa?n", "chah
               "kaun\\w*", "bhaiya", "aaj", "galat", "sahi", "mera", "meri", "mujhe", "muje", "aap", "ke", "ki", "ka",
               "ko", "mein", "hoon", "hu", "tha", "thi", "lunga", "lungi", "wapa?s", "mat", "abhi", "baad", "pata",
               "kitn[aei]", "kab", "bhi", "raha", "rahi", "bekaa?r", "kisne", "kahan", "aana", "aao", "aa", "jao",
-              "tum", "yaar", "accha", "acha", "batao", "bolo", "baje", "paas", "do", "toh", "hum", "ji", "karke")
+              "tum", "yaar", "se", "baat", "kisi", "koi", "bhai", "dena", "lena", "diya", "diye", "kiya", "liya", "wala", "jaldi", "milega", "ab", "karao", "karwao", "dijiye", "kijiye", "paise", "zaru+ra?t", "insaan", "band", "nahin", "rakho", "dunga", "dungi", "gaya", "chuka", "raat", "wo", "woh", "yeh", "isko", "hata", "accha", "acha", "batao", "bolo", "baje", "paas", "do", "toh", "hum", "ji", "karke")
 ENGLISH = rx("i", "the", "is", "it", "please", "want", "my", "you", "your", "deliver\\w*", "can", "was", "not", "will",
              "what", "to", "me", "tomorrow", "today", "evening", "morning", "afternoon", "after", "this", "that",
              "have", "did", "don't", "didn't", "never", "ordered", "send", "come", "day", "are", "for", "on", "in",
              "at", "address", "wrong", "cancel", "yes", "works", "near", "how", "when", "who", "which", "give")
 TANGLISH = rx("naa?lai\\w*", "nalaik+u", "maalai", "kaalai", "venum", "vendam", "vendaam", "illa", "illai", "seri",
               "aama", "aamaa", "enna", "epd[iy]", "eppo", "pannunga", "panna", "anuppunga", "anupunga", "vaanga",
-              "vanga", "inga", "mugavari", "mathiyam", "madhiyam", "innaiku", "naan", "ennoda", "thappu")
+              "vanga", "inga", "mugavari", "mathiyam", "madhiyam", "inn?a?iku", "naan", "ennoda", "thappu", "nalaik?u", "kaalaila", "maalaila", "saa?ya[ng]+a+lam", "venam", "enakk?u", "\\w+(?:unga|eenga|inga)", "panren", "panna\\w*", "irukk?\\w*", "aam", "ama", "thiruppi", "inimel", "veetla", "podhum", "thevai\\w*", "kovil", "ponga", "vandh\\w*")
 
 
 def detect_language(text: str) -> str | None:
@@ -80,12 +82,12 @@ ASK_LANG = [
 
 DAY_WORDS = [  # longest first, matched text is blanked so "tomorrow" is not read again
     (2, rx("(?:the )?day after (?:tomor+ow|tmr\\w*|tom)", "day after", "overmorrow", "parso+n?", "परसों", "परसो",
-           "naa?lai\\s*marunaa?l\\w*", "naa?lann?i\\w*")),
+           "naa?lai(?:k+u)?\\s*marunaa?l\\w*", "naa?lann?i\\w*")),
     (2, re.compile(r"நாளை\s*மறு\s*நாள்?\w*|நாளை\s*மறுதினம்|நாளன்னை\w*|மறுநாள்")),
     (3, rx("nar?so+n?", "नरसों", "नरसो", "तरसों", "tarso+n?")),
-    (1, rx("tomor+ow", "tommor+ow", "tmr\\w*", "tmrw", "2moro\\w*", "2morrow", "kal", "कल", "naa?lai(?:k+u)?", "nalaik+u")),
+    (1, rx("tomor+ow", "tommor+ow", "tmr\\w*", "tmrw", "2moro\\w*", "2morrow", "kal", "कल", "naa?lai(?:k+u)?", "naa?laik+i", "टुमारो", "टुमॉरो", "next day", "agle din", "अगले दिन")),
     (1, re.compile(rf"(?<![{TAM}])நாளை")),
-    (0, rx("today", "tonight", "aaj", "आज", "innaik+u", "indru")),
+    (0, rx("today", "tonight", "aaj", "आज", "inn?a?ik+u", "indru", "aaj hi", "टुडे")),
     (0, re.compile(rf"(?<![{TAM}])(?:இன்று|இன்றைக்கு|இன்னைக்கு|இன்றே)")),
 ]
 WEEKDAYS = [
@@ -120,17 +122,18 @@ FAR = rx("next week", "next month", "agle ha+fte", "agle mahine", "अगले 
 FAR_TA = re.compile(r"அடுத்த\s*(?:வாரம்|மாதம்)|ஒரு\s*வாரம்")
 
 SLOTS = [
-    ("afternoon", rx("after\\s?noon", "noon", "midday", "dopa?ha?r\\w*", "dopeher", "lunch ?time", "दोपहर", "madhiyam",
+    ("afternoon", rx("after\\s?noon", "noon", "midday", "dopa?ha?r\\w*", "dopeher", "(?:after|post) (?:lunch|noon)", "lunch (?:ke|k) baa?d", "लंच के बाद", "second half", "lunch ?time", "दोपहर", "आफ्टरनून", "madhiyam",
                      "mathiyam", "mathiam")),
     ("afternoon", re.compile(r"மதிய\w*|பிற்பகல்\w*|மத்தியான\w*")),
-    ("evening", rx("evening", "eve", "night", "tonight", "sha+m", "sham", "ra+t", "शाम", "रात", "maalai", "malai", "iravu")),
-    ("evening", re.compile(r"மாலை|சாயங்கால\w*|இரவு|சாயந்திர\w*")),
-    ("morning", rx("morning", "mrng", "morn", "suba+h?", "sawer\\w*", "सुबह", "सवेरे", "kaalai", "kalai", "early")),
+    ("evening", rx("evening", "eve", "night", "tonight", "sha+m", "sham", "ra+t", "शाम", "रात", "maalai\\w*", "malai", "iravu", "nai?ght", "saa?ya[ng]+a+lam", "(?:after|post) (?:my )?work", "after (?:my )?(?:office|school|college)(?: hours| time)?",
+                   "(?:office|kaam|duty|work|college|school) (?:ke|k|se aane ke|khatam hone ke) baa?d", "ऑफिस (?:के|से आने के) बाद", "काम के बाद", "office mudin\\w*", "इवनिंग")),
+    ("evening", re.compile(r"மாலை|(?:ஆபீஸ்|ஆஃபீஸ்|அலுவலகம்|வேலை)\s*முடி\w*|சாயங்கால\w*|இரவு|சாயந்திர\w*")),
+    ("morning", rx("morning", "mrng", "morn", "suba+h?", "sawer\\w*", "सुबह", "सवेरे", "kaalai\\w*", "kalai\\w*", "early", "before (?:noon|lunch)", "lunch se pe?hle", "first half", "forenoon", "मॉर्निंग", "लंच से पहले")),
     ("morning", re.compile(r"காலை|முற்பகல்")),
 ]
 GREETING = re.compile(r"\b(?:very )?good\s*(?:morning|afternoon|evening|night)\b|\bsuprabhat\b|शुभ\s*\S+|காலை வணக்கம்|மாலை வணக்கம்")
 ANY_SLOT = rx("any\\s?time", "any slot", "whenever", "kabhi bhi", "kabhi v", "कभी भी", "whole day", "all day", "din bhar",
-              "poora din", "पूरा दिन", "eppo venumnaalum", "eppo vena\\w*")
+              "poora din", "पूरा दिन", "eppo venumnaalum", "eppo vena\\w*", "jab (?:bhi )?(?:chaho|marzi|mann?)", "कोई भी टाइम", "koi bhi time")
 ANY_TA = re.compile(r"எப்போது\s*வேண்டுமானாலும்|எப்ப\s*வேணா\w*|எந்த\s*நேரமும்")
 ASAP = rx("asap", "as soon as possible", "jaldi", "immediately", "urgent\\w*", "जल्दी", "तुरंत", "earliest", "seekiram", "udane")
 NOW = rx("right now", "now", "abhi", "अभी", "soon", "ippo")  # only about delivery next to a word like "send"
@@ -341,7 +344,9 @@ PIN_CITY = {"110": "Delhi", "400": "Mumbai", "560": "Bengaluru", "600": "Chennai
 
 
 HOUSE_ONLY = re.compile(r"(?i)^\W*(?:my |mera |correct |the )*(?:house|flat|door|plot|h\.?\s?no|makan|ghar)\.?\s*(?:ka |no\.?|number|num|#)*\s*(?:is|hai|:|-)*\s*"
-                        r"([a-z]?[\s-]?\d[\w/-]*)\W*(?:hai)?\W*$|^\W*(?:मकान|घर|फ्लैट)\s*(?:का )?(?:नंबर|नं)?\s*(?:है)?\s*([\w/-]*\d[\w/-]*)\W*(?:है)?\W*$")
+                        r"([a-z]?[\s-]?\d[\w/-]*)\W*(?:hai)?\W*$|^\W*(?:मकान|घर|फ्लैट)\s*(?:का )?(?:नंबर|नं)?\s*(?:है)?\s*([\w/-]*\d[\w/-]*)\W*(?:है)?\W*$|"
+                        r"^\W*(?:வீட்டு?|கதவு|பிளாட்|வீடு)\s*(?:எண்|நம்பர்|நெ)?\.?\s*:?\s*([\w/-]*\d[\w/-]*)\W*$|"
+                        r"^(?=.*\b(?:house|flat|door|number|no|ghar|makan)\b)[^\d]*(?:\bis|\bits|\bit's|:|number|no\.?)\s*([a-z]?-?\d[\w/-]{0,5})\s*,?\s*(?:and )?(?:not|nahi)\s+[a-z]?-?\d[\w/-]*\W*$")
 
 
 def parse_address(raw: str, expect: str | None = None) -> Address | None:
@@ -373,7 +378,7 @@ def parse_address(raw: str, expect: str | None = None) -> Address | None:
 
     m = HOUSE_ONLY.match(text.strip(" ,."))
     if m and expect != "landmark":
-        out.line1, out.house_only = (m.group(1) or m.group(2)).strip(), True
+        out.line1, out.house_only = next(g for g in m.groups() if g).strip(), True
         return out
     if expect == "line1" and re.fullmatch(r"\W*[A-Za-z]?[\s-]?\d[\w/-]*\W*", text):
         out.line1, out.house_only = text.strip(" ,.#"), True
@@ -461,7 +466,13 @@ STOP_MSG = re.compile(
     r"(?:message|msg|messages|sms|whatsapp)\s*(?:karna |bhejna |bhejne |krna |aana )?(?:mat|band|bandh|na)\s*(?:karo|kro|bhejo|bhejna|kar do|kijiye|kare)?|"
     r"(?:mat|na) (?:bhejo|karo|kijiye) (?:message|msg)|bhejna band|मैसेज (?:करना |भेजना )?(?:मत|बंद|न )|(?:मैसेज|संदेश) (?:न|मत|नहीं) भेज|"
     r"भेजना बंद|मैसेज नहीं चाहिए|(?:மெசேஜ|செய்தி|குறுஞ்செய்தி|மெசெஜ்)\S* ?(?:அனுப்பாதீ|அனுப்ப வேண்டாம்|வேண்டாம்|நிறுத்த)|"
-    r"(?:ye|yeh) sab band kar|band kar\w* (?:ye|yeh) sab|^\W*band kar(?:o|do| do)\W*$|message anuppa ?(?:dheenga|thinga|vendam)")
+    r"(?:ye|yeh) sab band kar|band kar\w* (?:ye|yeh) sab|^\W*band kar(?:o|do| do)\W*$|message anuppa ?(?:dheenga|thinga|vendam)|"
+    # the general shape: a word for messages close to a word for stop, in either order
+    r"(?:messag|msg|sms|whatsapp|मैसेज|मेसेज|संदेश|एसएमएस)\S*(?:\s+\S+){0,3}?\s+(?:mat|band|bandh|मत|बंद|बन्द)(?![\w\u0900-\u097F])|"
+    r"(?:mat|मत) (?:bhej\w*|kar\w*|भेज\S*|कर\S*) (?:\S+ )?(?:messag|msg|sms|मैसेज)|"
+    r"(?:மெசேஜ்?|மெசெஜ்|செய்தி|எஸ்எம்எஸ்)\S*(?:\s+\S+){0,2}?\s+(?:நிறுத்து|வேண்டாம்|அனுப்பாதீ|அனுப்பாத|பண்ணாதீ|பண்ணாத|போடாதீ)|"
+    r"(?:message|msg|sms)\w*(?:\s+\w+){0,2}?\s+(?:\w+a+d+h?(?:ee|i)nga|vend?[ao]+m|niruthu\w*)|"
+    r"(?:take|get) (?:me|my (?:number|no|name)) off|no more (?:\w+ )?(?:messages|texts|msgs)|(?:mera|मेरा) (?:number|no|नंबर) (?:hata|delete|nikal|हटा|निकाल)")
 STOP_CAPS = re.compile(r"(?<![A-Za-z])STOP(?![A-Za-z])")
 STOP_PLACE = re.compile(r"(?i)(?:bus|metro|tram|auto|truck)\s*stop|non\s*-?\s*stop|stop (?:ke|के) ")
 
@@ -477,17 +488,19 @@ PROMISE = re.compile(
     r"discount|\brefund\w*|cash\s?back|coupon|voucher|promo|\boffer\b|free delivery|deliver\w* (?:it )?free|for free|\bfree (?:me|mein|gift)|compensat|"
     r"\d+\s*(?:%|percent|pct)|(?:reduce|less|lower|kam|km) (?:the )?(?:price|amount|rate|karo|kar do|kardo)|(?:price|paisa|paise|rate|amount) (?:kam|less)|"
     r"paisa? wapa?s|paise wapa?s|छूट|डिस्काउंट|रिफंड|पैसे? वापस|कम कर|मुफ्त|कैशबैक|தள்ளுபடி|பணத்தை? திரும்ப|பணம் திரும்ப|டிஸ்கவுண்ட்|இலவச|ரீஃபண்ட்|"
-    r"ரிஃபண்ட்|thallupadi")
+    r"ரிஃபண்ட்|thallupadi|\bwaive|concession|bargain|\bsasta\b|money off|best price|(?:thod\w*|kuch|bahut|aur) (?:paise |price |rate )?kam\b|kam (?:karo|kar do|kardo|karke)|"
+    r"(?:delivery |shipping |cod )?charges? (?:hata|maa?f|nahi|remove|mat|na )|(?:remove|no) (?:the )?(?:delivery|shipping|cod) (?:charge|fee)|"
+    r"सस्ता|(?:पैसे|दाम|कीमत|रेट) (?:\S+ )?कम|कम (?:पैसे|दाम|कीमत)|चार्ज (?:हटा|माफ)|(?:விலை|பணம்|காசு|ரேட்)\S* (?:\S+ )?(?:குறை|கம்மி)|குறைத்து|கம்மி|vilai kurai\w*|kammi")
 CONDITION = re.compile(r"\bif\b|\bunless\b|\bonly\b|\bthen\b|\bfirst\b|\botherwise\b|or else|\btoh?\b|\bwarna\b|\bpehle\b|\bphir\b|\band i will\b|\bagar\b|"
                        r"तो|पहले|वरना|नहीं तो|अगर|ஆல்|தால்|முதலில்|இல்லையென்றால்|\bwill (?:take|accept)\b")
 KEEP = re.compile(
     r"(?:don't|do not|dont|never|not|didn't|did not|no need to)\s+(?:want to\s+|asked? (?:to|for)\s+)?(?:cancel|return|refuse|send it back)|cancel (?:mat|nahi|na\b|nhi|मत|नहीं)|"
     r"(?:रद्द|कैंसल|कैंसिल|वापस) (?:मत|नहीं|न )|ரத்து செய்யாதீ|ரத்து செய்ய வேண்டாம்|(?:maine|i) (?:never |cancel nahi |didn't )?refused? nahi|(?:didn't|never|did not) refuse|"
-    r"mana nahi kiya|मना नहीं किया|மறுக்கவில்லை|return (?:mat|nahi)|wapas mat")
+    r"mana nahi kiya|मना नहीं किया|மறுக்கவில்லை|return (?:mat|nahi)|wapa?s mat|(?:thiruppi|thirumba|return|cancel) (?:\w+)a+d+h?(?:ee|i)nga|திருப்பி அனுப்பாதீ|திருப்பி அனுப்ப வேண்டாம்|don't (?:send|take) (?:it )?back|(?:by|galti se) mistake refus\w*")
 NOT_ORDERED = re.compile(
     r"(?:never|not|didn't|did not|dint|didnt|haven't|have not)\s+(?:\w+\s+)?(?:order|place|book|bought|buy|purchas)\w*|(?:isn't|is not|not) (?:my|mine)(?: order| parcel)?\b|"
-    r"order (?:hi |toh |to |kabhi |maine |humne )*(?:nahi|nhi|nahin) (?:kiya|kia|diya|kari|ki)|nahi (?:kiya|mangaya|mangwaya)|(?:nahi|nhi) order|"
-    r"ऑर्डर (?:ही |तो |कभी )*नहीं (?:किया|दिया|की)|(?:आर्डर|ऑडर) नहीं|नहीं मंगाया|நான் (?:இதை |இந்த )?ஆர்டர் செய்யவில்லை|ஆர்டர் (?:செய்யவில்லை|செய்யல|பண்ணல|பண்ணவில்லை|போடவில்லை)|"
+    r"order (?:hi |toh |to |kabhi |maine |humne )*(?:nahi|nhi|nahin) (?:kiya|kia|diya|kari|ki)|nahi (?:kiya|mangaya|mangwaya)|(?:mang(?:wa|a)ya|manga?ya|order kiya|order kia) (?:hi |toh? |bhi |kuch )*(?:nahi|nhi|nahin)|(?:nahi|nhi) order|"
+    r"ऑर्डर (?:ही |तो |कभी )*नहीं (?:किया|दिया|की)|(?:आर्डर|ऑडर) नहीं|नहीं (?:मंगाया|मंगवाया|मँगवाया|मँगाया)|(?:मंगाया|मंगवाया|मँगवाया|मँगाया|ऑर्डर किया|आर्डर किया) (?:ही |तो |भी )*नहीं|நான் (?:இதை |இந்த )?ஆர்டர் செய்யவில்லை|ஆர்டர் (?:\S+ )?(?:இல்லை|செய்யவே இல்லை)|ஆர்டர் (?:செய்யவில்லை|செய்யல|பண்ணல|பண்ணவில்லை|போடவில்லை)|"
     r"order (?:pann?ala|pannave illa|seiyala)|wrong person|mera (?:order |parcel )?nahi hai|मेरा (?:ऑर्डर |पार्सल )?नहीं है|no such order")
 CANCEL = re.compile(
     r"\bcancel\w*|\breturn (?:it|this|the|back|kar|to|order|my)|\breturn\b\s*(?:please|pls)?\W*$|send (?:it |this )?back|take (?:it |this )?back|"
@@ -495,7 +508,10 @@ CANCEL = re.compile(
     r"(?:nahi+n?|nhi) (?:chahiye|chaiye|chahie|lena|lunga|lungi|leni)|(?<!paisa )(?<!paise )\bwapa?s\b(?!\s*(?:aa|deliver|try|mat|nahi))|\brefuse\b|reject|"
     r"रद्द|कैंसल|कैंसिल|नहीं (?:चाहिए|लेना|लूंगा|लूँगा|लेनी)|(?<!पैसे )(?<!पैसा )वापस(?!\s*(?:आ|मत|नहीं))|மறு(?:க்கிறேன்)|ரத்து|கேன்சல்|திருப்பி அனுப்ப|"
     r"(?:இனி |எனக்கு |இது |இந்த ஆர்டர் |ஆர்டர் |பார்சல் )(?:இது )?வேண்டாம்|(?:enakku |ithu )?vend[aá]+m|venda\b|thiruppi anupp|"
-    r"keep it yourself|bought (?:it )?(?:from )?(?:somewhere else|elsewhere|another)")
+    r"keep it yourself|(?:already )?(?:bought|purchased|got|found) (?:it |one |this |another )*(?:cheaper )?(?:from |at |in |on )?(?:a |the |some )?(?:somewhere else|elsewhere|another|shop|store|market|local|other|amazon|flipkart|cheaper)|"
+    r"(?:zaru+ra?t|need|jaru+ra?t) (?:nahi|nhi|nahin|khatam)|(?:nahi|nhi) (?:zaru+ra?t|mang\w*)|le ja+o|(?:ज[रु]ू?रत|जरूरत) (?:\S+ )?(?:नहीं|खत्म)|ले (?:जाओ|जाइए|जाएँ|जाएं)|"
+    r"(?:chang|badal)\w* my mind|mann? badal|मन बदल|(?:galti|गलती) (?:se|से) (?:\S+ )?(?:order|ऑर्डर|आर्डर)|order(?:ed)? (?:it |this )?(?:by|in) mistake|"
+    r"தேவை\s?(?:இல்லை|யில்லை)|தேவைப்படவில்லை|thevai\s?(?:illa|yilla)\w*|(?:thirumba|thiruppi) (?:edu|kudu|anup)\w*|ven[ad]+m\b|திரும்ப எடு|வேற கடை|வேறு கடை")
 PREPAID = re.compile(
     r"\bupi\b|g\s?pay|google pay|phone\s?pe\b|paytm|\bbhim\b|net\s?banking|(?:credit|debit) card|(?:by|with|via|use|have) card|card se|\bprepaid\b|payment link|pay(?:ment)?\s+link|"
     r"pay(?:ment)?\s+(?:it\s+)?(?:online|now|digitally)|online\s+(?:hi\s+)?(?:pay\w*|payment|kar|transfer|de)|send (?:me )?(?:a |the )?link|link (?:bhej|send|do|share)|\bqr\b|"
@@ -507,7 +523,8 @@ CASH_OK = re.compile(
     r"cash (?:ready|hai|rakh|de|hi|dunga|dungi|will|is|available|only|on delivery|milega|dena|se)|(?:have|keep|got|arrange\w*|ready with|pay (?:in|by|with)?) ?(?:the )?cash|cash (?:taiyaar|tayar|taiyar)|"
     r"\bcod\b|नकद (?:है|दूँगा|दूंगा|दूँगी|दूंगी|तैयार|रख|दे|ही)|कैश (?:है|दूँगा|दूंगा|तैयार|रख|दे|ही)|பணம் (?:தயார்|இருக்கிறது|தருகிறேன்|ரெடி|உள்ளது)|கேஷ்")
 PAID = re.compile(r"already paid|have paid|i paid|payment (?:is )?(?:already |ho )?(?:done|gaya|complete)|pay(?:ment)? kar (?:diya|chuka|di)|paid (?:online|already|for)|"
-                  r"भुगतान (?:कर दिया|हो गया|कर चुका)|पेमेंट (?:कर दिया|हो गया)|பணம் செலுத்திவிட்டேன்|ஏற்கனவே (?:பணம் )?செலுத்தி|paise de diye")
+                  r"भुगतान (?:कर दिया|हो गया|कर चुका)|पेमेंट (?:कर दिया|हो गया)|பணம் செலுத்திவிட்டேன்|ஏற்கனவே (?:பணம் )?செலுத்தி|(?:paise|paisa|payment|amount) (?:\w+ ){0,3}(?:de|kar|bhej|kat) (?:diye|diya|di|chuka|chuki|gaye|gaya)\b(?! jayeg)|"
+                  r"(?:पैसे|पैसा|पेमेंट) (?:\S+ ){0,3}(?:दे|कर|कट|भेज) (?:दिए|दिये|दिया|चुका|चुकी|गए)|(?:பணம்|காசு) (?:\S+ )?(?:கட்டி|செலுத்தி|கொடுத்து)\S*(?:டேன்|ட்டேன்|ாச்சு)|panam (?:\w+ )?(?:katt|kudu|kodu)\w*(?:ten|chu)\b")
 RECEIVED = re.compile(r"(?:already|have|has been|was|got|i) (?:already )?(?:received|delivered|got it)|got (?:the|my) (?:parcel|order|package|delivery)|(?:order|parcel|package|delivery) (?:toh? |already )*(?:mil|aa) (?:gaya|gya|chuka)|mil (?:gaya|gya|chuka)|"
                       r"मिल (?:गया|चुका|गई)|கிடைத்துவிட்டது|கிடைத்தது|வந்துவிட்டது|வந்துருச்சு|kidaichiduchu|parcel vandh?uduchu")
 NOT_RECEIVED = re.compile(r"(?:not|never|haven't|nahi|नहीं|didn't)\s+(?:\w+\s+)?(?:received?|got|get|delivered|mila|मिला)")
@@ -515,7 +532,7 @@ PRODUCT = re.compile(r"damaged?|broken|defective|wrong (?:item|product|size|colo
                      r"(?:size|colou?r) (?:change|badal)|tuta|toota|kharab|टूटा|खराब|டேமேஜ்|உடைந்த|warranty")
 HUMAN = re.compile(r"\b(?:human|real person|agent|executive|supervisor|manager|representative)\b|(?:talk|speak|connect me|baat) (?:to|with|kar\w*|karni|karao) ?(?:some|a |your|kisi|customer|you)?|customer (?:care|service|support)|"
                    r"(?:call|phone|ring) (?:me|kar\w*|please|back|do)|\bcall me\b|helpline|complaint|complain|kisi se baat|बात कर(?:नी|ा|वा)|कॉल (?:कर|करें|करो)|फोन (?:कर|करें|करो)|शिकायत|"
-                   r"பேச வேண்டும்|பேசணும்|கால் (?:பண்ணுங்க|செய்யுங்கள்)|அழைக்கவும்|call pannunga|consumer court|police|legal")
+                   r"பேச வேண்டும்|பேசணும்|கால் (?:பண்ணுங்க|செய்யுங்கள்)|அழைக்கவும்|call pannunga|consumer court|police|legal|\binsaan\b|(?:aadmi|admi|bande|kisi) se (?:\w+ )?baat|baat (?:kara|karwa)|(?:इंसान|आदमी|किसी) से (?:\S+ )?बात|कोई (?:इंसान|आदमी)|यहाँ कोई है|ஆள் (?:யாரா|இருக்)|யாராவது \S+ பேச|மனிதர்|போன் (?:பண்ணுங்க|செய்யுங்க|பண்ணு)|phone pannunga|yaaravathu pesa|pesanum")
 LATER = re.compile(r"(?:tell|let) (?:you|u) (?:know )?later|will (?:tell|confirm|let you know|reply|message)(?: you)?(?: later)?|let me (?:check|ask|see|think|confirm)|(?:check|ask) (?:with|karke|my) |baad (?:mein|me) (?:bat|bol|repl)|bata(?:unga|ungi|ta hu|ti hu)|"
                    r"puch ke|pooch ?kar|soch ?(?:ke|kar)|(?:give me|need) (?:some|a|few) (?:time|min\w*|hour\w*)|one (?:min|sec)\w*|\bwait\b|ruk(?:o|iye)|busy (?:now|right|abhi)|not sure|बाद में|पूछ ?कर|सोच ?कर|बताऊंगा|बताऊँगा|பிறகு சொல்|அப்புறம்|கேட்டு சொல்|appuram")
 INFO = [
@@ -533,7 +550,7 @@ OFF_TOPIC = re.compile(
 WANT = re.compile(r"i (?:do |still |really )?(?:want|need) (?:it|this|the|my)|(?:still|yes) (?:want|need)|\bwant it\b|(?<!nahi )(?<!nahin )(?<!nhi )(?:chahiye|chaiye)|(?<!नहीं )चाहिए|வேண்டும்|வேணும்|venum|"
                   r"(?:bhej|send|deliver|de) (?:do|it|dena|dijiye|karo|please|kar)|भेज (?:दो|दीजिए|दें)|डिलीवर कर|அனுப்புங்கள்|அனுப்புங்க|கொண்டு வா|try again|(?:re)?deliver(?:y)? again|dobara|फिर से|दोबारा|will (?:take|accept|receive) it|le lunga|le lungi|ले लूँगा|ले लूंगा")
 AFFIRM = re.compile(rf"^\W*(?:yes+|yep|yeah|yup|ya+|ha+n+|haa+|ha|ji+(?: ha+n?)?|ok+|okay|okey|k|sure|correct|right|done|fine|perfect|great|good|confirm(?:ed)?|agreed|proceed|go ahead|book it|do it|that's (?:right|correct|fine)|"
-                    rf"no (?:problem|issue)s?|theek|thik|sahi|bilkul|kar ?do|chalega|pakka|done hai|y|हाँ|हां|हा|जी|ठीक|सही|बिल्कुल|ओके|कर दो|पक्का|ஆம்|ஆமாம்|ஆமா|சரி|ஓகே|உறுதி|செய்யுங்கள்|a+ma+m?|seri|sari|ok va)(?![{WORD}])|👍|✅|👌|🙏")
+                    rf"no (?:problem|issue)s?|theek|thik|sahi|bilkul|kar ?do|chalega|pakka|done hai|y|हाँ|हां|हा|जी|ठीक|सही|बिल्कुल|ओके|कर दो|पक्का|ஆம்|ஆமாம்|ஆமா|சரி|ஓகே|உறுதி|செய்யுங்கள்|ஆமாங்க|சரிங்க|ஓகேங்க|ஆமாமா|a+ma+(?:m|nga)?|aa?m|seri(?:nga)?|sari(?:nga)?|ok va|haanji|exactly|absolutely|alright|cool|works|all good|looks (?:good|fine|right|correct)|that (?:works|is (?:right|correct|fine))|it(?:'s| is) (?:right|correct|fine)|go for it|please do|badhiya|यस|एकदम|कर दीजिए|हाँजी|हांजी|(?:सब|बिलकुल) (?:सही|ठीक)|बिलकुल|एकदम सही)(?![{WORD}])|👍|✅|👌|🙏")
 DENY = re.compile(rf"^\W*(?:no+|nope|nah+|na|nahi+n?|nhi|not? (?:correct|right|ok)|wrong|incorrect|galat|don't|नहीं|नही|ना|गलत|मत|இல்லை|தவறு|வேண்டாம்|illa+i?|thappu|venda+m?)(?![{WORD}])|👎|"
                   r"(?:that's|this is|it's) (?:wrong|not)|galat hai|sahi nahi|theek nahi|thik nahi|गलत है|सही नहीं|ठीक नहीं|சரியில்லை|சரி இல்லை|not (?:correct|right|okay)|yes (?:but )?(?:it's )?wrong|haan? galat")
 GREET = re.compile(r"^\W*(?:hi+|hello+|hey+|namaste|namaskar|vanakkam|good \w+|नमस्ते|नमस्कार|வணக்கம்|हेलो|हैलो|\?+)\W*$")
@@ -592,7 +609,7 @@ class Parsed:
 
 
 def parse(raw: str, today: date, expect: str | None = None) -> Parsed:
-    t = norm(raw)
+    t = repair(norm(raw))
     p = Parsed(text=raw, lang=detect_language(raw))
     p.ask_lang = next((lang for lang, pat in ASK_LANG if pat.search(t)), None)
 
