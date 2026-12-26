@@ -237,9 +237,9 @@ Claude Code generated the implementation, tests and documentation. ChatGPT contr
 ## Known limits
 
 - The live demo runs on a free host. It can take about a minute to wake and may answer 502 until then, and its chats and opt-outs are cleared when it sleeps or redeploys. Writes already sent to the TMS stay, and a repeated write reuses the same Idempotency-Key. A real rollout needs an always-on host and Postgres.
-- The channel is a web chat, not WhatsApp. Swapping it in means one webhook and one send call.
-- The voice call rings in the customer's chat page and needs a browser with speech recognition, such as Chrome. Chrome may send the audio to Google, so a real rollout needs a speech provider that Legal has approved, and a telephony number.
-- "Rescued" means the TMS accepted the fix. The sandbox does not report whether the parcel was then delivered.
+- The current messaging channel is web chat. A production rollout would integrate with WhatsApp Business APIs, including approved templates, consent management and delivery-status tracking.
+- Voice recovery is demonstrated through in-browser speech recognition and synthesis rather than PSTN calls. Production deployment would require a privacy-approved speech provider and telephony integration. The demo needs a browser such as Chrome, which may send the audio to Google.
+- "Rescued" indicates that the TMS accepted the corrective action, not that the parcel was successfully delivered. Actual RTO reduction requires downstream delivery outcomes and a controlled pilot.
 - Roman-script Tamil gets a reply in Tamil script. Marathi, Bengali and other languages are not supported.
 
 ## Before a real rollout
