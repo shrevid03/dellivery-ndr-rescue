@@ -37,17 +37,19 @@
       <div class="herobtns"><button class="main" data-story>Watch the story</button><button data-tour>Take the guided tour</button></div></div>
     <div class="skyctl" id="skyctl"><button id="flybtn" class="wide"><i data-art="icon.fly"></i><span>Fly over</span></button><button id="zoomin" title="Zoom in" aria-label="Zoom in"><i data-art="icon.plus"></i></button><button id="zoomout" title="Zoom out" aria-label="Zoom out"><i data-art="icon.minus"></i></button><button id="recentre" title="Back to the start" aria-label="Back to the start" hidden><i data-art="icon.centre"></i></button><button data-sky="day" title="Daytime" aria-label="Daytime"><i data-art="icon.sun"></i></button><button data-sky="night" title="Night" aria-label="Night"><i data-art="icon.moon"></i></button><button data-sky="rain" title="Rain" aria-label="Rain"><i data-art="icon.rain"></i></button><button id="fullbtn" title="Full screen" aria-label="Full screen"><i data-art="icon.full"></i></button></div>
     <section class="citycard" id="citycard" aria-live="polite" aria-label="The chat under the camera" hidden></section>
-    <ul class="legend citylegend" id="citylegend"></ul>
+    <div class="citylegend"><p><b>Illustrated town, not a map.</b> <span>A pin’s place is not an address.</span></p><ul class="legend" id="citylegend"></ul></div>
   </div>
+  <div class="mix" id="mix"><span id="mixtext"></span><div class="chips" id="mixchips"></div><div class="seg" role="group" aria-label="Layout"><button id="v-town" aria-pressed="true">Town view</button><button id="v-daily" aria-pressed="false">Daily view</button></div></div>
   <div class="kpis" id="numbers" aria-label="Results"></div>
   <div class="grid two-one">
     <section class="card" id="flowcard"><div class="cardhead"><h2>Parcel rescue network</h2><p>Where the contacted customers are now. Pick a stop to open those chats.</p></div>
       <div class="flow" id="flow"><canvas id="net" aria-hidden="true"></canvas></div></section>
     <section class="card" id="queuecard"><div class="cardhead"><h2>Who needs a person</h2><p>Longest wait first, then by rescue priority</p></div><div id="queue" class="queue"></div></section>
+    <section class="card dailyonly" id="savecard"><div class="cardhead"><h2>Still saving to the TMS</h2><p>The app keeps trying. These customers have not been told “booked”</p></div><div id="saveq" class="queue"></div></section>
   </div>
   <div class="grid three">
     <section class="card"><div class="cardhead"><h2>Rescued by failure reason</h2><p>Green is rescued, out of all contacted</p></div><div id="reasons" class="bars"></div></section>
-    <section class="card"><div class="cardhead"><h2>Outcomes</h2><p>Every contacted customer, once</p></div><div id="outcomes" class="donutwrap"></div></section>
+    <section class="card"><div class="cardhead"><h2>Outcomes</h2><p>Every contacted customer, once. Someone rescued can still need a person</p></div><div id="outcomes" class="donutwrap"></div></section>
     <section class="card"><div class="cardhead"><h2>Where deliveries fail</h2><p>Counts over all loaded failures</p></div><div id="patterns"></div></section>
   </div>
   <p class="foot">Rescued means the TMS accepted a re-attempt, a new address or a prepaid switch. Whether the parcel was then delivered is not in these numbers.</p>
@@ -71,7 +73,7 @@
   <div class="tabs" role="tablist"><button role="tab" id="tab-replay" aria-selected="true">Watch the agent work</button><button role="tab" id="tab-try" aria-selected="false">Be the customer</button></div>
   <div id="replay">
     <div class="scenes" id="scenes"></div>
-    <section class="card stage" id="stage"><div class="cardhead spread"><div><h2 id="sc-title"></h2><p id="sc-sub"></p></div><div class="controls"><button class="main" id="pl-play">Play</button><button id="pl-step">Next step</button><button id="pl-reset">Start again</button></div></div>
+    <section class="card stage" id="stage"><div class="cardhead spread"><div><h2><span id="sc-title"></span> <span class="src example">Recorded</span></h2><p id="sc-sub"></p></div><div class="controls"><button class="main" id="pl-play">Play</button><button id="pl-step">Next step</button><button id="pl-reset">Start again</button></div></div>
       <div class="track" id="track"></div>
       <div class="split"><div class="phone"><div class="phonehead"><span data-art="pip"></span><div><b>Dellivery</b><small id="ph-sub"></small></div></div><div class="stream" id="ph-stream" aria-live="off"></div></div>
         <div class="log"><h3>What the agent did, and why</h3><ol id="pl-log"></ol></div></div>
@@ -81,14 +83,14 @@
 </section>
 
 <section class="page" id="p-impact" data-title="Impact simulator" hidden>
-  <section class="card flowroad"><div class="cardhead"><h2>The road home, and the road back</h2><p>A drawing of the two rates below. Green vans reach a home, red vans come back.</p></div><canvas id="lanes" role="img" aria-label="Two roads of vans, one with today’s return rate and one with the rate hoped for"></canvas></section>
-  <div class="grid impact"><section class="card"><div class="cardhead"><h2>Move the assumptions</h2><p>Every number here is an assumption you can change. None of it is a result from this app.</p></div>
+  <section class="card flowroad"><div class="cardhead"><h2>The road home, and the road back <span class="src sim">Illustration</span></h2><p id="lanetext"></p></div><canvas id="lanes" role="img" aria-label="Two roads of vans, one with today’s return rate and one with the rate hoped for"></canvas></section>
+  <div class="grid impact"><section class="card"><div class="cardhead"><h2>Move the assumptions <span class="src sim">Not results</span></h2><p>Every number here is an assumption you can change. None of it is a result from this app.</p></div>
       <label class="slide"><span>Shipments<output id="o_n"></output></span><input id="s_n" type="range" min="500" max="50000" step="500" value="2000"></label>
       <label class="slide"><span>Return rate today<output id="o_now"></output></span><input id="s_now" type="range" min="0" max="60" step="0.5" value="31"></label>
       <label class="slide"><span>Return rate hoped for<output id="o_goal"></output></span><input id="s_goal" type="range" min="0" max="60" step="0.5" value="24"></label>
       <label class="slide"><span>Cost of one return<output id="o_cost"></output></span><input id="s_cost" type="range" min="100" max="300" step="5" value="175"></label>
       <p class="small">31% and 24% are the pilot’s starting point and target, and ₹175 is the middle of the ₹150 to ₹200 a return costs. Only a pilot with a held-back control group can show the real change.</p></section>
-    <section class="card" id="impactout"><div class="cardhead"><h2>If all four assumptions held</h2><p>Out of every 100 shipments</p></div>
+    <section class="card" id="impactout"><div class="cardhead"><h2>If all four assumptions held <span class="src sim">Not results</span></h2><p>Out of every 100 shipments</p></div>
       <div class="hundred" id="hundred" aria-hidden="true"></div><ul class="legend" id="hundredkey"></ul>
       <div class="compare" id="compare"><div><span>Today</span><b id="ct-now"></b><i class="cb"><u id="cb-now"></u></i></div><div><span>Hoped for</span><b id="ct-goal"></b><i class="cb goal"><u id="cb-goal"></u></i></div></div>
       <div class="big" id="simout" aria-live="polite"></div>
@@ -96,14 +98,16 @@
 </section>
 
 <section class="page" id="p-trust" data-title="Reliability center" hidden>
-  <section class="card bridgecard" id="bridge"><div class="cardhead spread"><div><h2 id="br-title">The bridge to the TMS</h2><p id="br-text" aria-live="polite">Asking the app</p></div><div class="controls"><button class="main" id="br-now">Right now</button><button id="br-out">Show an outage</button></div></div><div class="bridgepic" id="bridgepic"></div></section>
+  <section class="card bridgecard" id="bridge"><div class="cardhead spread"><div><h2><span id="br-title">The bridge to the TMS</span> <span class="src live" id="br-src">Live</span></h2><p id="br-text" aria-live="polite">Asking the app</p></div><div class="controls"><button class="main" id="br-now">Right now</button><button id="br-out">Show an outage</button></div></div><div class="bridgepic" id="bridgepic"></div></section>
   <div class="health" id="health"></div>
-  <section class="card" id="lost"><div class="cardhead spread"><div><h2>When the TMS saves a booking but its reply gets lost</h2><p>An illustration of how the app avoids sending the courier twice</p></div>
+  <section class="card" id="reading"><div class="cardhead"><h2>How the agent reads a reply</h2><p>Rules come first by design: they are free, instant and testable. An AI model is the backup, not the engine.</p></div><ol class="ladder" id="ladder"></ol>
+    <p class="small">Whichever step reads it, nothing is written to the TMS without a clear yes.</p></section>
+  <section class="card" id="lost"><div class="cardhead spread"><div><h2>When the TMS saves a booking but its reply gets lost <span class="src sim">Illustration</span></h2><p>How the app avoids sending the courier twice</p></div>
       <div class="controls"><button class="main" id="lost-key">With the key</button><button id="lost-nokey">Without a key</button></div></div>
     <div class="lostbox"><p id="losttext" aria-live="polite"></p><svg id="lostsvg" viewBox="0 36 760 160" role="img" aria-label="The app sends a booking to the TMS, the reply is lost, and the app asks again"></svg></div></section>
   <div class="grid two"><section class="card"><div class="cardhead"><h2>Checks behind this build</h2><p>From the project’s own runs, against a stand-in TMS unless a row says otherwise</p></div><div id="checks" class="checks"></div>
       <p class="small">One author wrote both the chats and the word lists, so expect real customers to score lower. The full notes are in the <a href="https://github.com/shrevid03/dellivery-ndr-rescue#tests-and-results" target="_blank" rel="noopener">README</a>.</p></section>
-    <section class="card"><div class="cardhead"><h2>One simulated pilot day</h2><p>The real agent, a simulated TMS and simulated customers</p></div><div class="scroll"><table id="twin"></table></div>
+    <section class="card"><div class="cardhead"><h2>One simulated pilot day <span class="src sim">Simulated</span></h2><p>The real agent, a simulated TMS and simulated customers</p></div><div class="scroll"><table id="twin"></table></div>
       <h3>Rules that never bend</h3><ul class="rules"><li><i data-art="icon.stop"></i>After STOP, one confirmation and then silence, in every chat of that customer.</li><li><i data-art="icon.check"></i>No write without a clear yes from the customer or the desk.</li><li><i data-art="icon.trust"></i>Phones, names and addresses are masked before any model call or log line.</li><li><i data-art="icon.heart"></i>Fixed texts only, so the agent cannot promise a refund or a discount.</li></ul></section></div>
 </section>
 

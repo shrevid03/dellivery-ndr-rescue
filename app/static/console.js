@@ -56,6 +56,10 @@ function setSource(v) { $('source').value = v; chosen = true; auto = false; clos
 
 // ---- small pieces
 
+// Where a chat comes from. Every row, chat and pin says it, so nobody takes a demo for a live result.
+const SRC = { live: ['Live', 'Live NDRs', 'A failed delivery read from the TMS sandbox, messaged by the running agent.'], demo: ['Demo', 'Demo customers', 'The customer’s replies are scripted. The agent and its TMS writes are real.'], eval: ['Test', 'Test runs', 'Started through the test hooks.'], example: ['Recorded', 'Recorded examples', 'Made-up customers, recorded replies from the real agent.'] };
+const src = k => { const [name, , why] = SRC[k] || [k, k, '']; return el('span', { className: 'src ' + k, textContent: name, title: why }); };
+
 const kindOf = c => c.status === 'handoff' || c.mode === 'human' ? 'attention' : c.status === 'saving' ? 'saving' : c.status === 'active' ? 'open' : c.outcome === 'rto' ? 'returned' : c.status === 'resolved' ? 'rescued' : 'stopped';
 function tag(c) {
   const t = (cls, textContent) => el('span', { className: 'tag ' + cls, textContent });
@@ -72,7 +76,7 @@ function face(name, priority) {
 const seenRows = new Set();
 function rowView(c) {
   const b = el('button', { className: 'row' + (seenRows.has(c.id) ? '' : ' fresh'), onclick: () => openChat(c.id) }, face(c.name || c.awb, c.priority),
-    el('span', {}, el('span', { className: 'topline' }, el('b', { textContent: c.name || c.awb }), tag(c)), el('p', { textContent: `Priority ${c.priority}, ${c.brand}, ${REASON[c.reason] || c.reason}, ${LANG[c.lang]}` }), el('p', { textContent: (c.last_sender === 'customer' ? 'Customer: ' : '') + (c.last_text || '').replace(/\n+/g, ' ') })));
+    el('span', {}, el('span', { className: 'topline' }, el('b', { textContent: c.name || c.awb }), tag(c)), el('p', {}, src(c.source), ` Priority ${c.priority}, ${c.brand}, ${REASON[c.reason] || c.reason}, ${LANG[c.lang]}`), el('p', { textContent: (c.last_sender === 'customer' ? 'Customer: ' : '') + (c.last_text || '').replace(/\n+/g, ' ') })));
   b.setAttribute('aria-current', c.id === current); seenRows.add(c.id); return b;
 }
 const shown = new Map();
@@ -152,13 +156,24 @@ async function loadMetrics() { metrics = await api('metrics' + (isExample() ? ''
 async function loadTower() {
   const { conversations: all } = await api('conversations?limit=300' + (isExample() ? '' : '&source=' + $('source').value)), saving = all.filter(c => c.status === 'saving').length;
   drawFlow(all); drawReasons(); drawOutcomes(saving); drawPatterns();
-  const won = city.set(all.map(c => ({ id: c.id, row: c, kind: kindOf(c), label: `${c.name || c.awb}, ${REASON[c.reason] || c.reason}: ${tag(c).textContent.toLowerCase()}` })));
+  const won = city.set(all.map(c => ({ id: c.id, row: c, kind: kindOf(c), label: `${SRC[c.source]?.[0] || c.source}: ${c.name || c.awb}, ${REASON[c.reason] || c.reason}: ${tag(c).textContent.toLowerCase()}` })));
   if (won?.length && !document.hidden) Fx.from($('hero'), 70, 520);
   if (won?.length && !document.hidden) toast(won.length === 1 ? `${all.find(c => c.id === won[0]).name || 'A customer'} is rescued: ${tag(all.find(c => c.id === won[0])).textContent.toLowerCase()}` : `${won.length} more customers are rescued`);
   $('herostat').textContent = metrics.contacted ? `${metrics.rescued} of ${metrics.contacted} contacted customers rescued so far. Each pin is one of them. Pick a pin to read the chat.` : 'Pins appear here as soon as the first customers are contacted.';
-  const need = all.filter(c => kindOf(c) === 'attention').slice(0, 4), key = JSON.stringify(need);
+  drawMix(all); const daily = document.body.classList.contains('daily'), need = all.filter(c => kindOf(c) === 'attention').slice(0, daily ? 12 : 4), key = JSON.stringify(need);
   if ($('queue').dataset.k !== key) { $('queue').dataset.k = key; $('queue').replaceChildren(...(need.length ? need.map(rowView) : [el('div', { className: 'empty' }, art(Art.scene.person, 'div'), el('b', { textContent: 'Nobody is waiting' }), el('p', { textContent: 'Chats that need a person show up here.' }))])); }
+  const wait = all.filter(c => kindOf(c) === 'saving').slice(0, 8), wkey = JSON.stringify(wait); if (daily && $('saveq').dataset.k !== wkey) { $('saveq').dataset.k = wkey; $('saveq').replaceChildren(...(wait.length ? wait.map(rowView) : [el('div', { className: 'empty', textContent: 'No booking is waiting on the TMS.' })])); }
 }
+
+// Says which chats the numbers cover, and filters by them.
+function drawMix(all) {
+  const by = {}; for (const c of all) by[c.source] = (by[c.source] || 0) + 1; const kinds = Object.keys(SRC).filter(k => by[k]), on = $('source').value, key = JSON.stringify(by) + on; if ($('mix').dataset.k === key) return; $('mix').dataset.k = key;
+  $('mixtext').textContent = !kinds.length ? 'No chats to count yet.' : on === 'example' ? 'These numbers come from recorded examples, not live chats.' : on ? `These numbers cover ${SRC[on][1].toLowerCase().replace('ndrs', 'NDRs')} only.` : kinds.length > 1 ? 'These numbers mix different kinds of chats. Pick one to see it alone.' : `These numbers cover ${SRC[kinds[0]][1].toLowerCase().replace('ndrs', 'NDRs')} only.`;
+  $('mixchips').replaceChildren(...kinds.map(k => { const b = el('button', { className: 'src ' + k, title: SRC[k][2], onclick: () => setSource(on === k ? '' : k) }, `${SRC[k][1]} `, el('b', { textContent: by[k] + (all.length >= 300 ? '+' : '') })); b.setAttribute('aria-pressed', on === k); return b; }), on && on !== 'example' ? el('button', { className: 'plain', textContent: 'Show all', onclick: () => setSource('') }) : '');
+}
+// The daily view drops the pictures and shows the work queue first.
+function dailyView(on, keep = true) { window.landTown?.(); document.body.classList.toggle('daily', on); $('v-daily').setAttribute('aria-pressed', on); $('v-town').setAttribute('aria-pressed', !on); if (keep) store.set('daily', on ? 1 : 0); $('queue').dataset.k = $('saveq').dataset.k = ''; if (page === 'tower') refresh(); }
+$('v-daily').onclick = () => dailyView(true); $('v-town').onclick = () => dailyView(false);
 
 // ---- rescue inbox
 
@@ -208,7 +223,7 @@ async function openChat(id, quiet) {
   $('none').hidden = true; for (const x of ['head', 'stream', 'journey']) $(x).hidden = false;
   const human = c.mode === 'human', out = c.status === 'opted_out', ex = c.source === 'example'; $('reply').hidden = !human || out;
   const act = (label, path, cls) => el('button', { textContent: label, className: cls || '', id: 'act-' + path, onclick: async e => { e.target.disabled = true; try { await api(`conversations/${id}/${path}`, {}); await refresh(); } catch (x) { toast(x.message); } e.target.disabled = false; } });
-  $('head').replaceChildren(face(s.name || s.awb), el('div', {}, el('b', { textContent: `${s.name}, ${s.brand}` }), el('small', { textContent: c.handoff_reason ? `Needs a person: ${c.handoff_reason}` : `${s.awb}, attempt ${s.attempt_no}` })), tag(c),
+  $('head').replaceChildren(face(s.name || s.awb), el('div', {}, el('b', { textContent: `${s.name}, ${s.brand}` }), el('small', { textContent: c.handoff_reason ? `Needs a person: ${c.handoff_reason}` : `${s.awb}, attempt ${s.attempt_no}` })), src(c.source), tag(c),
     c.status === 'active' && !human && !ex ? act(({ reminder: 'Skip wait: send reminder', call: 'Skip wait: ring customer', desk: 'Skip wait: hand to desk' })[c.next_step], 'skip-wait') : '', out ? '' : human ? act('Hand back to agent', 'handback') : act('Take over', 'takeover', 'main'));
   journeyView(d);
   $('stream').replaceChildren(...d.messages.map((m, i) => { const b = el('div', { className: 'bubble ' + m.sender + (i >= before ? ' new' : ''), textContent: m.text }, el('time', { textContent: ({ agent: 'Agent', ops: 'Desk', customer: 'Customer' })[m.sender] + ', ' + when(m.created_at) })); if (before < 0) b.style.animationDelay = Math.min(i * 70, 700) + 'ms'; return b; })); $('stream').scrollTop = $('stream').scrollHeight;
@@ -241,7 +256,7 @@ function go(name, arg = '', status, reason) {
 const FIRST = location.hash;
 function route() {
   const [name, arg] = location.hash.slice(1).split('/'), want = PAGES.includes(name) ? name : 'tower'; if (name === 'tour') { history.replaceState(null, '', '#tower'); setTimeout(() => window.startTour?.(), 700); } if (name === 'story') { history.replaceState(null, '', '#tower'); setTimeout(() => window.playStory?.(), 300); }
-  if (want !== page) { page = document.body.dataset.page = want; for (const p of PAGES) $('p-' + p).hidden = p !== want; document.querySelectorAll('nav a').forEach(a => a.dataset.page === want ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('title').textContent = $('p-' + want).dataset.title; document.title = $('title').textContent + ', Rescue Studio'; $('main').scrollTop = 0; refresh(); }
+  if (want !== page) { page = document.body.dataset.page = want; for (const p of PAGES) $('p-' + p).hidden = p !== want; document.querySelectorAll('nav a').forEach(a => a.dataset.page === want ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('title').textContent = $('p-' + want).dataset.title; document.title = $('title').textContent + ', Rescue Studio'; $('main').scrollTop = 0; scrollTo(0, 0); refresh(); }
   if (want === 'inbox' && arg && arg !== current) openChat(arg).catch(() => {}); onPage[want]?.(arg);
 }
 addEventListener('hashchange', route);
@@ -256,5 +271,7 @@ async function refresh() {
 function motion(off) { document.body.classList.toggle('still', off); city.still = off; city.dirty = true; $('motion').setAttribute('aria-pressed', off); $('motion').title = off ? 'Start the animations' : 'Stop the animations'; $('motion').setAttribute('aria-label', $('motion').title); }
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
 $('motion').onclick = () => { const off = !document.body.classList.contains('still'); motion(off); store.set('still', off ? 1 : 0); };
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', e => { if (!store.get('still')) motion(e.matches); });
 motion(store.get('still') ? store.get('still') === '1' : matchMedia('(prefers-reduced-motion: reduce)').matches);
+if (store.get('daily') === '1') dailyView(true, false);
 live('brands').then(() => $('brand').append(...['Bewakoof', 'Bombay Shaving Co', 'boAt', 'Lenskart Lite', 'Mamaearth', 'Plum', 'Snitch', 'Sugar Cosmetics', 'The Souled Store', 'Wakefit'].map(x => el('option', { textContent: x, value: x })))).catch(() => {});

@@ -100,7 +100,7 @@ The rescue rate only reflects how often we assumed customers would answer (`BEHA
 
 | Page | What it is for |
 |---|---|
-| **Control tower** | A town with pins for contacted customers, the results, and where everyone is now. Drag and zoom the town, or pick **Fly over** to visit the chats one by one |
+| **Control tower** | A town with pins for contacted customers, the results, and where everyone is now. Drag and zoom the town, or pick **Fly over** to visit the chats one by one. **Daily view** drops the pictures and puts the work queue first |
 | **Rescue inbox** | Every chat, filters, the desk brief, takeover, replies and TMS writes |
 | **Agent playground** | Eight recorded chats played step by step with the reason for each step, or a real chat as the customer |
 | **Impact simulator** | What fewer returns could be worth, from assumptions you can change |

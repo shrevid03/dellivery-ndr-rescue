@@ -2,12 +2,12 @@
 (() => {
   const STEPS = [
     ['tower', '#hero', 'Hi, I’m Pip', 'I am a parcel nobody was home for. About 18 in 100 cash-on-delivery parcels fail on the first try, like me. Sending me back costs the brand ₹150 to ₹200. Let me show you how this app gets us home.'],
-    ['tower', '#hero', 'One pin, one customer', () => isExample() ? 'Each pin is a customer the agent has contacted. Green is rescued, amber needs a person. Right now you see recorded examples: made-up customers, with the real agent’s replies.' : 'Each pin is a customer the agent has contacted. Green is rescued, amber needs a person. Pick any pin to read that chat.'],
+    ['tower', '#hero', 'One pin, one customer', () => isExample() ? 'Each pin is a customer the agent has contacted. Green is rescued, amber needs a person. Right now you see recorded examples: made-up customers, with the real agent’s replies.' : 'Each pin is a customer the agent has contacted. Green is rescued, amber needs a person. Pick any pin to read that chat. The town is only a drawing, so a pin’s place is not an address.'],
     ['tower', '#numbers', 'What the desk gets', 'These are the results: how many were rescued, how fast, and what each rescue costs. The client asked for less than ten rupees per rescue.'],
     ['tower', '#flowcard', 'Where everyone is now', 'Follow the parcels. Every customer ends up rescued, waiting, going back, or with a person. Pick a stop to open those chats.'],
     ['inbox', '#listpane', 'The rescue inbox', 'The desk sees every chat here. People waiting for a human come first. You can filter by status, reason, language and brand.', () => { for (const k of ['q', 'status', 'reason', 'lang', 'brand']) $(k).value = ''; refresh(); }],
     ['inbox', '#middle', 'Step in at any time', 'Here is a full chat, with the customer’s journey on top. Take over stops the agent, so the two never talk over each other. Then you reply, and hand it back when you are done.', openOne],
-    ['inbox', '#side', 'No mystery scores', 'This side says why the chat came to the desk and what to do next. The rescue priority shows a reason for every point, and the timeline shows how the agent read each message.', openOne],
+    ['inbox', '#side', 'No mystery scores', 'This side says why the chat came to the desk and what to do next. The rescue priority shows a reason for every point, and the timeline shows how the agent read each message: fixed rules first, and an AI model only when the rules are unsure.', openOne],
     ['play', '#stage', 'Now the hard part', 'Watch Sunita say yes just as the delivery system goes down. She is told it is still being saved. She only hears “booked” once the system confirms it.', () => { tab(false); pickScene('outage').then(startPlay); }],
     ['trust', '#lost', 'Never booked twice', 'Sometimes the system saves a booking but its reply gets lost. The app asks again with the same key, so the courier never gets the same parcel twice.', () => window.playLost()],
     ['impact', '#impactout', 'What it could be worth', 'Move the sliders to see what fewer returns would save. These are assumptions, not results, and the page says so.'],
@@ -25,7 +25,7 @@
     u.onstart = () => me === speakId && document.body.classList.add('talking'); u.onend = u.onerror = () => { if (me === speakId) { document.body.classList.remove('talking'); done?.(); } }; speechSynthesis.speak(u);
   }
   function start(e) {
-    if (at >= 0) return; last = e?.currentTarget || document.activeElement; $('invite').hidden = true; $('buddy').hidden = true; store.set('met', 1); window.landTown?.(); window.touring = true; document.body.classList.add('touring'); $('toast').hidden = true;
+    if (at >= 0) return; last = e?.currentTarget || document.activeElement; $('invite').hidden = true; $('buddy').hidden = true; store.set('met', 1); if (document.body.classList.contains('daily')) dailyView(false, false); else window.landTown?.(); window.touring = true; document.body.classList.add('touring'); $('toast').hidden = true;
     spot = el('div', { id: 'spot' }); box = el('section', { className: 'guide' }); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Guided tour');
     box.innerHTML = `<div class="gpip">${Art.pip()}</div><div class="cap"><span id="g-n"></span><span>Pip, your guide</span></div><h2 id="g-t" tabindex="-1"></h2><p id="g-p"></p><div class="gbar" id="g-bar"></div><div class="gbtn"><button id="g-end">End tour</button><button class="round" id="g-voice"></button><button class="round" id="g-back" aria-label="Back">${Art.icon.left}</button><button class="main" id="g-next">Next</button></div>`;
     document.body.append(spot, box);
