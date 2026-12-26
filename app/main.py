@@ -23,6 +23,7 @@ from .links import find_links
 from .masking import mask_phone, setup_logging
 from .nlu import VALID_PIN
 from .patterns import find_patterns
+from .priority import bookings_by_pincode, score
 from .service import Service
 from .tms import TMSError, TMSRejected
 from .worker import Worker
@@ -198,13 +199,20 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             params += [f"%{q.lower()}%"] * 2
         rows = service.db.all(
             "SELECT c.id, c.status, c.outcome, c.mode, c.lang, c.source, c.handoff_reason, c.started_at, c.updated_at, c.last_in_at, c.last_out_at, "
-            "s.awb, s.brand, s.reason, s.name, s.attempt_no, "
+            "s.awb, s.brand, s.reason, s.name, s.attempt_no, s.attempted_at, s.cod_amount, s.pincode, s.tenant_id, "
             "(SELECT text FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_text, "
             "(SELECT sender FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_sender "
             f"FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE {' AND '.join(clauses)} "
             # Customers waiting for a person come first, longest wait on top. Then silent ones, then the rest.
             "ORDER BY CASE WHEN c.status = 'handoff' AND c.last_in_at IS NOT NULL AND c.mode = 'agent' THEN 0 WHEN c.status = 'handoff' THEN 1 ELSE 2 END, "
             "CASE WHEN c.status = 'handoff' THEN c.last_in_at END, c.updated_at DESC LIMIT ?", (*params, min(limit, 300)))
+        near = {t: bookings_by_pincode(service.db, t) for t in {r["tenant_id"] for r in rows}}
+        for r in rows:
+            r["priority"] = score(r, near[r.pop("tenant_id")].get(r["pincode"], 0))["score"]
+        # Someone waiting for an answer always comes first. The desk's other chats go by rescue priority.
+        quiet = [i for i, r in enumerate(rows) if r["status"] == "handoff" and not (r["last_in_at"] and r["mode"] == "agent")]
+        for i, r in zip(quiet, sorted((rows[i] for i in quiet), key=lambda r: -r["priority"])):
+            rows[i] = r
         return {"conversations": rows}
 
     @app.get("/api/console/conversations/{cid}", dependencies=ops)
@@ -229,7 +237,8 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
                              and all_brands().get(ship["brand"], all_brands()["default"])["voice"] and not conv["first_reply_at"] else "desk")
         events = service.db.all("SELECT id, kind, detail, created_at FROM events WHERE shipment_id = ? ORDER BY id", (ship["id"],))
         writes = service.db.all("SELECT action, payload, status, tries, error, updated_at FROM writes WHERE shipment_id = ? ORDER BY id", (ship["id"],))
-        return {"conversation": conv, "shipment": ship, "messages": service.messages(cid), "events": events, "writes": writes}
+        return {"conversation": conv, "shipment": ship, "messages": service.messages(cid), "events": events, "writes": writes,
+                "priority": score(ship, bookings_by_pincode(service.db, ship["tenant_id"]).get(ship["pincode"], 0))}
 
     @app.get("/api/console/conversations/{cid}/links", dependencies=ops)
     def links(cid: str):

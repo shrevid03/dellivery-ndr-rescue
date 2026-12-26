@@ -5,6 +5,7 @@ import threading
 from . import clock
 from .agent import Agent
 from .config import settings
+from .priority import rank
 from .tms import TMSClient, TMSError
 
 log = logging.getLogger("worker")
@@ -124,7 +125,7 @@ class Worker:
             log.warning("webhook not registered: %s", exc)
 
     def contact_new(self, tenant_id: str, at_most: int | None = None) -> None:
-        """Newest failures first: they are the ones we can still reach within 30 minutes."""
+        """Highest rescue priority first (priority.py), and between equals the newest failure."""
         started = self.s.db.one("SELECT COUNT(*) AS n FROM conversations WHERE tenant_id = ? AND source = 'live'", (tenant_id,))["n"]
         waiting = self.s.db.one("SELECT COUNT(*) AS n FROM conversations WHERE tenant_id = ? AND source = 'live' AND status IN ('active', 'saving')", (tenant_id,))["n"]
         room = settings.max_open_chats - waiting
@@ -134,7 +135,8 @@ class Worker:
             room = min(room, at_most)
         if room <= 0:
             return
-        for ship in self.s.db.all(
+        fresh = self.s.db.all(
                 "SELECT s.* FROM shipments s LEFT JOIN conversations c ON c.shipment_id = s.id "
-                "WHERE s.tenant_id = ? AND c.id IS NULL AND lower(s.tms_status) = 'open' ORDER BY s.attempted_at DESC LIMIT ?", (tenant_id, room)):
+                "WHERE s.tenant_id = ? AND c.id IS NULL AND lower(s.tms_status) = 'open'", (tenant_id,))
+        for ship in rank(self.s.db, tenant_id, fresh)[:room]:
             self.agent.start(ship, "live")

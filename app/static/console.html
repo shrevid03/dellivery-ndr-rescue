@@ -44,6 +44,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:right;
 </style></head><body>
 <header><h1>NDR rescue console</h1><span id="poll"></span>
 <select id="source" style="width:auto" aria-label="Which chats"><option value="">All chats</option><option value="live">Live NDRs</option><option value="demo">Demo customers</option><option value="eval">Test runs</option></select>
+<button id="impact">Estimate savings</button>
 <button id="demo">Play demo customers</button></header>
 <section class="numbers" id="numbers" aria-label="Results"></section>
 <main class="panes">
@@ -59,6 +60,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:right;
 </main>
 <div id="toast" role="status" hidden></div>
 <dialog id="login"><form method="dialog" id="loginform" class="form"><b>Sign in to the console</b><input type="password" id="pw" aria-label="Password" placeholder="Password"><button class="main">Sign in</button></form></dialog>
+<dialog id="sim" aria-labelledby="simtitle" style="width:min(460px,92vw)"><form method="dialog" class="form"><h2 id="simtitle" style="margin:0;font-size:18px">Estimate savings from fewer returns</h2>
+<p style="margin:0;color:var(--soft);font-size:14px">Every number here is an assumption you can change. None of it is a result from this app.</p>
+<div class="two" style="align-items:end"><label>Shipments<input id="s_n" type="number" min="0" step="100" value="2000"></label><label>Cost of one return, ₹<input id="s_cost" type="number" min="0" step="5" value="175"></label>
+<label>Return rate today, %<input id="s_now" type="number" min="0" max="100" step="0.5" value="31"></label><label>Return rate hoped for, %<input id="s_goal" type="number" min="0" max="100" step="0.5" value="24"></label></div>
+<div id="simout" aria-live="polite" style="background:var(--shade);border-radius:8px;padding:12px 14px"></div>
+<p style="margin:0;color:var(--soft);font-size:13px">This is a gross figure. It leaves out messages, hosting and the desk team’s time. 31% and 24% are the pilot’s starting point and target, and ₹175 is the middle of the ₹150 to ₹200 a return costs. Only a pilot with a held-back control group can show the real change.</p>
+<button class="main">Close</button></form></dialog>
 <script>
 const $=id=>document.getElementById(id);
 const REASON={CUSTOMER_NOT_REACHABLE:'Not reachable',ADDRESS_ISSUE:'Address issue',FUTURE_DELIVERY_REQUESTED:'Asked for later',CUSTOMER_REFUSED:'Refused',COD_NOT_READY:'Cash not ready'};
@@ -101,7 +109,7 @@ async function loadList(){
   const p=new URLSearchParams();for(const k of ['q','status','reason','lang','brand','source'])if($(k).value)p.set(k,$(k).value);
   const {conversations}=await api('conversations?'+p);
   $('list').replaceChildren(...conversations.map(c=>{const b=el('button',{className:'row',onclick:()=>open(c.id)},el('div',{className:'top'},el('b',{textContent:c.name||c.awb}),tag(c)),
-    el('p',{textContent:`${c.brand}, ${REASON[c.reason]||c.reason}, ${LANG[c.lang]}`}),el('p',{textContent:(c.last_sender==='customer'?'Customer: ':'')+(c.last_text||'').replace(/\n+/g,' ')}));b.setAttribute('aria-current',c.id===current);return b}));
+    el('p',{textContent:`Priority ${c.priority}, ${c.brand}, ${REASON[c.reason]||c.reason}, ${LANG[c.lang]}`}),el('p',{textContent:(c.last_sender==='customer'?'Customer: ':'')+(c.last_text||'').replace(/\n+/g,' ')}));b.setAttribute('aria-current',c.id===current);return b}));
   if(!conversations.length)$('list').append(el('div',{className:'empty',textContent:'No chats match these filters.'}))}
 function story(e){const d=JSON.parse(e.detail),a=ACT[d.action]||d.action;
   const vals=d.date?`${d.date}, ${d.slot}`:d.line1?`${d.line1}, ${d.landmark?d.landmark+', ':''}${d.city} ${d.pincode}`:'';
@@ -118,6 +126,8 @@ function linkView(l,s){const n=l.one_step_total+l.two_steps_total;if(!n)return [
   return [el('h2',{textContent:'Linked failed deliveries'}),el('div',{style:'font-size:14px',textContent:`${l.one_step_total} in ${s.pincode}, ${l.two_steps_total} in the pincodes next to it.`}),
     ...l.runs.map(r=>el('div',{style:'font-size:14px;color:var(--accent);margin-top:4px',textContent:`${r.count} already booked nearby on ${dayName(r.date)}, ${r.slot}. The same run could cover this one.`})),
     el('ol',{},...[...l.one_step,...l.two_steps].slice(0,6).map(row))]}
+function priorityView(p){return el('details',{style:'margin-top:20px;font-size:14px'},el('summary',{style:'font-weight:600',textContent:`Rescue priority ${p.score} of 100`}),
+  el('ol',{},...p.parts.map(x=>el('li',{textContent:`${x.points} of ${x.of}: ${x.why}`}))),el('p',{style:'color:var(--soft);font-size:13px;margin:6px 0 0',textContent:'These points are set by hand, not learned from data. They only decide the order: who is contacted first, and which quiet chats the desk sees first.'}))}
 async function open(id,quiet){
   const d=await api('conversations/'+id);if(quiet&&current!==id)return;const c=d.conversation,s=d.shipment;current=id;
   const key=id+d.messages.length+d.events.length+c.mode+c.status;if(quiet&&key===drawn)return;drawn=key;
@@ -141,10 +151,17 @@ async function open(id,quiet){
       has('reattempt')?el('span',{textContent:d.writes.some(w=>w.action==='reattempt'&&w.status==='done')?'A re-attempt is already booked.':'A re-attempt is still being saved in the TMS.'}):el('div',{className:'form'},el('div',{className:'two'},day,slot),el('button',{textContent:'Book re-attempt',onclick:e=>send('reattempt',{date:day.value,slot:slot.value},e.target)})),
       has('address')?el('span',{textContent:'The address is already updated.'}):el('details',{},el('summary',{textContent:'Update address'}),el('div',{className:'form'},l1,lm,el('div',{className:'two'},ct,pin),el('button',{textContent:'Save address',onclick:e=>send('address',{line1:l1.value,landmark:lm.value,city:ct.value,pincode:pin.value},e.target)}))),
       el('div',{className:'two'},el('button',{textContent:'Switch to prepaid',disabled:has('prepaid'),onclick:e=>send('prepaid',{},e.target)}),el('button',{textContent:'Return (RTO)',disabled:has('rto'),onclick:e=>confirm('Send this parcel back to the brand?')&&send('rto',{},e.target)})))):'',
-    linked,el('h2',{textContent:'Timeline'}),el('ol',{},...d.events.filter(e=>!e.kind.startsWith('message_')).map(e=>el('li',{textContent:story(e)},el('time',{textContent:when(e.created_at)})))),
+    priorityView(d.priority),linked,el('h2',{textContent:'Timeline'}),el('ol',{},...d.events.filter(e=>!e.kind.startsWith('message_')).map(e=>el('li',{textContent:story(e)},el('time',{textContent:when(e.created_at)})))),
     el('button',{textContent:'Check the TMS record',style:'margin-top:12px',onclick:async()=>{tms.hidden=false;tms.textContent='Asking the TMS';try{tms.textContent=JSON.stringify((await api(`conversations/${id}/tms`)).record,null,2)}catch(x){tms.textContent=x.message}}}),tms)}
 $('reply').onsubmit=async e=>{e.preventDefault();const t=$('text').value.trim();if(!t)return;try{await api(`conversations/${current}/send`,{text:t});$('text').value='';await refresh()}catch(x){toast(x.message)}};
 $('demo').onclick=async()=>{try{const r=await api('demo',{});toast(r.started?`${r.started} demo customers are chatting now`:'A demo is already running, or no shipments are left');setTimeout(refresh,1500)}catch(x){toast(x.message)}};
+function simulate(){const v=id=>$(id).value===''?NaN:Number($(id).value),n=v('s_n'),cost=v('s_cost'),now=v('s_now'),goal=v('s_goal'),inr=x=>Math.round(x).toLocaleString('en-IN');
+  const bad=![n,cost,now,goal].every(x=>x>=0)||now>100||goal>100?'Fill in all four numbers. Rates go from 0 to 100.':goal>now?'The rate hoped for is higher than today’s rate, so nothing is saved.':'';
+  if(bad)return $('simout').replaceChildren(bad);
+  const fewer=Math.round(n*(now-goal)/100);
+  $('simout').replaceChildren(el('div',{textContent:'If all four assumptions held:'}),el('b',{style:'display:block;font-size:20px',textContent:`${inr(fewer)} fewer returns`}),el('b',{style:'display:block;font-size:20px',textContent:`₹${inr(fewer*cost)} gross savings`}),el('div',{style:'color:var(--soft);font-size:13px',textContent:`${inr(n)} × (${now}% − ${goal}%) = ${inr(fewer)}, then × ₹${inr(cost)}`}))}
+for(const k of ['s_n','s_cost','s_now','s_goal'])$(k).oninput=simulate;
+$('impact').onclick=()=>{simulate();$('sim').showModal()};
 let typing;$('q').oninput=()=>{clearTimeout(typing);typing=setTimeout(refresh,250)};
 for(const k of ['status','reason','lang','brand','source'])$(k).onchange=()=>refresh();
 async function refresh(){try{await Promise.all([loadMetrics(),loadList()]);if(current&&document.activeElement?.closest?.('.side')==null)await open(current,true)}catch(x){if(x.message!=='Sign in first')toast('Could not refresh: '+x.message)}}

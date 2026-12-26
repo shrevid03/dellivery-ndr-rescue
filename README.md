@@ -36,7 +36,8 @@ flowchart LR
 | **Rules first, model second** | Free, instant and testable. The app works with no model at all |
 | **At most one live re-attempt per NDR**, enforced by a database index | Couriers are penalised for double bookings. A change to a booked slot goes to the desk |
 | **A lost response is not a failure** | The retry sends the same Idempotency-Key. If the TMS then says "already scheduled", we read the shipment before believing it |
-| **"Saving" is a real state** | In an outage the customer hears that it is still being saved, never that it is done |
+| **"Saving" is a real state** | In an outage the customer hears that it is still being saved, never that it is done. A change of plan while saving goes to the desk |
+| **The whole confirmed plan is stored before the first write** | If the app stops between two writes, it finishes the rest after a restart, once each |
 | **STOP is stored here before the TMS is called** | An outage cannot lead to another message |
 
 ## Run it
@@ -66,7 +67,7 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
-| Unit, API and chat tests | `python -m pytest` | 628 pass, on SQLite and Postgres |
+| Unit, API and chat tests | `python -m pytest` | 651 pass, on SQLite and Postgres |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |
@@ -97,10 +98,28 @@ The rescue rate only reflects how often we assumed customers would answer (`BEHA
 
 ## For the desk
 
-- **Who first:** customers waiting for a person are on top, longest wait first.
+- **Who first:** customers waiting for a person are on top, longest wait first. The desk's other chats go by rescue priority.
 - **Brief:** each handoff says why it came, what is already saved, what the customer mentioned and what to do next.
 - **Linked failures:** other failed deliveries in the same pincode and the ones next to it, and any run already booked there that could take this parcel too. These are counts, not a model.
 - **Timeline:** shows what the agent understood from each message, so a wrong reading is easy to spot.
+
+### Rescue priority
+
+New failures are contacted in order of a score from 0 to 100, and the console shows the reason for every point:
+
+| Up to | For |
+|---|---|
+| 30 | Failed attempts so far. The third is likely the last chance before return |
+| 30 | How recent the failure is, most in the first 30 minutes |
+| 20 | How fixable the reason is, from "cash not ready" (20) down to "refused" (5) |
+| 15 | Cash to collect |
+| 5 | A re-attempt already booked in the same pincode, so a rider is going there |
+
+The points are our judgement, not learned from data, because the sandbox does not say which parcels were finally delivered. A pilot should replace them with measured weights. The score only sets the order. It never overrides a STOP or quiet hours. It does not use rider capacity or whether the pincode is served, because the TMS has no capacity data and checking every pincode would use up the 30 calls a minute.
+
+### Estimate savings
+
+This console button works out fewer returns × cost of a return from four numbers you can change. It starts at 2,000 shipments, 31% returned today, 24% hoped for and ₹175 a return, which gives 140 fewer returns and ₹24,500. **These are assumptions, not results.** The figure is gross: it leaves out messages, hosting and desk time.
 
 ## Safety
 
@@ -108,7 +127,7 @@ The rescue rate only reflects how often we assumed customers would answer (`BEHA
 - Google may use text sent on Gemini's free tier to improve its products. The demo sends only masked text about made-up customers. A real rollout needs the paid tier or another provider.
 - The model can only pick a label from a fixed list. Its answer still needs the customer's yes.
 - A test reads every sentence the agent can say and fails if one offers a refund, discount or free delivery.
-- After STOP the customer gets one confirmation and nothing more, including for later failures on the same phone.
+- After STOP the customer gets one confirmation and nothing more: not in their other open chats, not for later failures on the same phone, and not from the desk. One function sends every message, and it checks this.
 - One exception, for test-hook keys only: STOP covers that shipment and not the phone, because every NDR the sandbox creates for testing has the same phone number.
 
 ## Brand settings
@@ -126,3 +145,14 @@ One container, one process: the rate limiter and chat locks live in memory. On R
 - The voice call rings in the customer's chat page and needs a browser with speech recognition, such as Chrome. Chrome may send the audio to Google, so a real rollout needs a speech provider that Legal has approved, and a telephony number.
 - "Rescued" means the TMS accepted the fix. The sandbox does not report whether the parcel was then delivered.
 - Roman-script Tamil gets a reply in Tamil script. Marathi, Bengali and other languages are not supported.
+
+## Before a real rollout
+
+The public demo leaves these out on purpose, so that anyone can open it:
+
+- **Sign-in.** `CONSOLE_PASSWORD` puts one shared password on the console. A rollout needs a login per person, roles, and a log of who did what.
+- **Separation between brands.** Each TMS key's data is kept apart, but the console shows everything to everyone.
+- **Data protection.** The database holds phone numbers and addresses. It needs encryption, a deletion schedule and secrets kept outside it.
+- **A lasting database.** Set `DATABASE_URL` to a Postgres. Tests run on Postgres on every push.
+- **Volume.** `AUTO_CONTACT_LIMIT=40` keeps the demo small. Set it to 0 in a pilot, and `MAX_OPEN_CHATS` limits how many chats wait at one time.
+- **An independent test set.** Chats written and labelled by someone else, with results split by language.
