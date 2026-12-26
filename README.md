@@ -83,7 +83,7 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
 | Unit, API and chat tests | `python -m pytest` | 870 pass, on SQLite and on Postgres. Both run on every push |
-| Browser tests: the tour, town pins, sources, takeover, a recorded scenario, the simulator, health, the inspector, practice chats, phone layout | `pip install -r requirements-browser.txt && playwright install chromium && python -m pytest browser_tests` | 22 pass in Chrome, also on every push |
+| Browser tests: the tour, town pins, sources, takeover, a recorded scenario, the simulator, health, the inspector, practice chats, phone layout | `pip install -r requirements-browser.txt && playwright install chromium && python -m pytest browser_tests` | 25 pass in Chrome, also on every push |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |

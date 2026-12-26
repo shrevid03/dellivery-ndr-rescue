@@ -196,6 +196,22 @@ def test_every_page_fits_a_phone(visit, name):
     assert page.locator("nav a").last.bounding_box()["y"] < PHONE["height"]
 
 
+@pytest.mark.parametrize("wide", (True, False))
+def test_the_welcome_box_never_covers_the_private_chat(visit, wide):
+    page = visit("#play/try", met=False, **({} if wide else {"size": PHONE, "is_mobile": True, "has_touch": True}))
+    expect(page.locator("#pr-start")).to_be_visible()
+    expect(page.locator("#invite")).to_be_hidden()
+
+
+def test_the_first_page_leads_to_the_private_chat(visit):
+    page = visit(met=False)
+    expect(page.locator("#invite")).to_be_visible()
+    page.locator("#herotry").click()
+    page.wait_for_url("**/#play/try")
+    expect(page.locator("#pr-start")).to_be_visible()
+    expect(page.locator("#invite")).to_be_hidden()
+
+
 def test_be_the_customer_works_on_a_phone(visit):
     page = visit("#play/try", size=PHONE, is_mobile=True, has_touch=True)
     page.select_option("#pr-lang", "ta")

@@ -56,6 +56,10 @@
   addEventListener('pagehide', hush);
   document.querySelectorAll('[data-tour]').forEach(b => b.onclick = start); $('buddy').onclick = start; window.startTour = start; window.endTour = end;
   $('nothanks').onclick = () => { $('invite').hidden = true; store.set('met', 1); };
-  if (!store.get('met') && !/^#(tour|story)$/.test(FIRST)) $('invite').hidden = false;
+  // The welcome box would cover the private chat's buttons on a phone, so it stays away from that page.
+  const trying = () => /^#play\/try/.test(location.hash);
+  if (!store.get('met') && !/^#(tour|story)$/.test(FIRST) && !trying()) $('invite').hidden = false;
+  addEventListener('hashchange', () => { if (trying()) $('invite').hidden = true; });
+  $('herotry').onclick = () => go('play', 'try');
 })();
 route(); loadPatterns(); setInterval(loadPatterns, 60000); setInterval(() => { if (!document.hidden && !$('login').open) refresh(); }, 5000);
