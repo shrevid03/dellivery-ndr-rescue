@@ -17,6 +17,16 @@ Next to the chat, the transaction inspector shows what the customer agreed to, t
 
 [![A private test chat: the customer said yes while bookings fail, so the agent says it is still being saved, and the inspector shows the waiting request](docs/images/private-test-chat.png)](https://ndr-rescue-nhwn.onrender.com/#play/try)
 
+## Hear the voice call
+
+When a customer stays silent after the reminder, the agent rings them once and has the same conversation out loud. To answer that call yourself, press **Let the agent ring me** on [Be the customer](https://ndr-rescue-nhwn.onrender.com/#play/try) or on the Judge's map.
+
+1. A phone screen opens in a new tab and rings for one minute. Press **Answer** and allow the microphone.
+2. The agent speaks first. When it shows "Listening", say "tomorrow evening".
+3. It reads the plan back. Say "yes", and it books.
+
+Use Chrome with the sound on. The voice comes from your own computer, so Tamil needs a Tamil voice installed. Unlike the private chat, this uses a live chat with a made-up customer, so the desk sees it and the booking goes to the TMS sandbox. From the inbox, the two **Skip wait** buttons do the same for any chat with no reply yet.
+
 ## Also on the live site
 
 - **Ops console, Rescue Studio:** `/`, or `/#tour` to start with the guided tour
@@ -83,7 +93,7 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
 | Unit, API and chat tests | `python -m pytest` | 870 pass, on SQLite and on Postgres. Both run on every push |
-| Browser tests: the tour, town pins, sources, takeover, a recorded scenario, the simulator, health, the inspector, practice chats, phone layout | `pip install -r requirements-browser.txt && playwright install chromium && python -m pytest browser_tests` | 25 pass in Chrome, also on every push |
+| Browser tests: the tour, town pins, sources, takeover, a recorded scenario, the simulator, health, the inspector, practice chats, the voice call's ring, phone layout | `pip install -r requirements-browser.txt && playwright install chromium && python -m pytest browser_tests` | 31 pass in Chrome, also on every push |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |

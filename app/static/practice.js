@@ -17,7 +17,7 @@
     finally { working(false); }
   }
   function draw() {
-    $('pr-phone').hidden = $('pr-proof').hidden = !room; $('pr-empty').hidden = !!room; $('pr-start').textContent = room ? 'Start a new chat' : 'Start my chat'; if (!room) return;
+    $('pr-phone').hidden = $('pr-proof').hidden = !room; $('pr-empty').hidden = $('pr-ring').hidden = !!room; $('pr-start').textContent = room ? 'Start a new chat' : 'Start my chat'; if (!room) return;
     const s = room.shipment, had = $('pr-stream').dataset.id === room.id ? $('pr-stream').querySelectorAll('.bubble').length : 0; $('pr-stream').dataset.id = room.id;
     $('pr-sub').textContent = `${s.name}, ${s.brand} order. ${room.turns_left} messages left`;
     $('pr-stream').replaceChildren(...room.messages.map((m, i) => el('div', { className: `bubble ${m.sender}${i >= had ? ' new' : ''}`, textContent: m.text })));
@@ -42,4 +42,24 @@
   $('pr-form').onsubmit = e => { e.preventDefault(); say($('pr-text').value.trim()); };
   $('pr-retry').onclick = () => ask(`/${room.id}/retry`, {});
   explain(); draw();
+
+  // The voice call. It follows a reminder with no answer, so this skips both waits on a quiet live chat and opens the customer's phone.
+  // The new tab has to open inside the click itself, or the browser blocks it.
+  window.ringMe = async button => {
+    const tab = window.open('', '_blank'); if (!tab) return toast('Your browser blocked the new tab. Allow pop-ups for this site, then try again.');
+    tab.document.title = 'Ringing'; tab.document.body.textContent = 'The agent is ringing you. One moment.'; button.disabled = true;
+    try {
+      const { conversations } = await live('conversations?status=active&source=live'), day = ['CUSTOMER_NOT_REACHABLE', 'FUTURE_DELIVERY_REQUESTED'];
+      const rank = c => (c.lang === 'en' ? 0 : 2) + (day.includes(c.reason) ? 0 : 1) + Math.random() / 2;
+      const quiet = conversations.filter(c => !c.last_in_at).map(c => [rank(c), c]).sort((a, b) => a[0] - b[0]).slice(0, 8);
+      for (const [, c] of quiet) {
+        const path = 'conversations/' + c.id; let d = await live(path);
+        if (d.conversation.next_step === 'reminder') { await live(path + '/skip-wait', {}); d = await live(path); }
+        if (d.conversation.next_step !== 'call') continue;
+        if ((await live(path + '/skip-wait', {})).did === 'call') { tab.location = '/chat/' + d.conversation.token; return; }
+      }
+      throw new Error('No quiet live chat is free to ring right now. Try again in a few minutes.');
+    } catch (x) { tab.close(); toast(x.message); } finally { button.disabled = false; }
+  };
+  $('ringpic').innerHTML = Art.scene.call; $('ringbtn').onclick = e => ringMe(e.currentTarget);
 }

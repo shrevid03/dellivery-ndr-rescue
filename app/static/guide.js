@@ -11,7 +11,7 @@
     ['play', '#stage', 'Now the hard part', 'Watch Sunita say yes just as the delivery system goes down. She is told it is still being saved. She only hears “booked” once the system confirms it.', () => { tab(false); pickScene('outage').then(startPlay); }],
     ['trust', '#lost', 'Never booked twice', 'Sometimes the system saves a booking but its reply gets lost. The app asks again with the same key, so the courier never gets the same parcel twice.', () => window.playLost()],
     ['impact', '#impactout', 'What it could be worth', 'Move the sliders to see what fewer returns would save. These are assumptions, not results, and the page says so.'],
-    ['map', '.maphead', 'Your turn', 'This map lists what the client asked for and where to see each one. You can also be the customer, in a private chat where you decide how the delivery system behaves. Thanks for walking me home!'],
+    ['map', '.maphead', 'Your turn', 'This map lists what the client asked for and where to see each one. You can also be the customer: chat in private, where you decide how the delivery system behaves, or let the agent ring you. Thanks for walking me home!'],
   ];
   async function openOne() { const { conversations } = await api('conversations?status=handoff'); const c = conversations[0] || (await api('conversations')).conversations[0]; if (c && c.id !== current) await openChat(c.id, page !== 'inbox' ? undefined : false); }
 

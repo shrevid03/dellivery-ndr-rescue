@@ -219,3 +219,45 @@ def test_be_the_customer_works_on_a_phone(visit):
     expect(page.locator("#pr-stream .bubble")).to_have_count(1)
     assert re.search(r"[\u0b80-\u0bff]", page.locator("#pr-stream .bubble").inner_text())
     assert page.evaluate("document.documentElement.scrollWidth") <= PHONE["width"]
+
+
+@pytest.mark.parametrize("where,button", (("#play/try", "#ringbtn"), ("#map", "#road button:text('Let the agent ring me')")))
+def test_one_click_rings_the_visitor(visit, site, where, button):
+    page = visit(where)
+    with page.context.expect_page() as opened:
+        page.locator(button).click()
+    phone = opened.value
+    expect(phone.locator("#answer")).to_be_visible()
+    rung = [i for i in (site.ids["open"], site.ids["quiet"]) if (site.s.conv(i)["state"].get("call") or {}).get("status") == "ringing"]
+    assert len(rung) == 1 and phone.url.endswith(site.s.conv(rung[0])["token"])
+    phone.locator("#decline").click()
+    expect(phone.locator("#call")).to_be_hidden()
+    assert site.s.conv(rung[0])["status"] == "handoff"
+
+
+def test_with_nobody_quiet_to_ring_it_says_so(visit, site):
+    for key in ("open", "quiet"):
+        site.s.set_conv(site.s.conv(site.ids[key]), status="closed")
+    page = visit("#play/try")
+    page.locator("#ringbtn").click()
+    expect(page.locator("#toast")).to_contain_text("No quiet live chat")
+    expect(page.locator("#ringbtn")).to_be_enabled()
+    assert len(page.context.pages) == 1
+
+
+def test_the_desk_can_open_a_ringing_chat(visit, site):
+    page = visit("#inbox/" + site.ids["quiet"])
+    page.locator("#act-skip-wait", has_text="send reminder").click()
+    page.locator("#act-skip-wait", has_text="ring customer").click()
+    with page.context.expect_page() as opened:
+        page.locator("#act-answer").click()
+    expect(opened.value.locator("#answer")).to_be_visible()
+
+
+@pytest.mark.parametrize("wide", (True, False))
+def test_every_button_on_the_judges_map_can_be_pressed(visit, wide):
+    page = visit("#map", **({} if wide else {"size": PHONE, "is_mobile": True, "has_touch": True}))
+    buttons = page.locator("#road button")
+    expect(buttons).to_have_count(9)
+    for i in range(9):
+        buttons.nth(i).click(trial=True)

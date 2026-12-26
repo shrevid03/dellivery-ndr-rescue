@@ -21,7 +21,7 @@ async function live(path, body) {
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'That did not work'); return d;
 }
 const isExample = () => $('source').value === 'example';
-async function loadExamples() { if (!EX) { const r = await fetch('/static/examples.json?v=6'); if (!r.ok) throw new Error('The recorded examples did not load'); EX = await r.json(); EX.metrics.median_minutes_to_resolve = null; } return EX; }
+async function loadExamples() { if (!EX) { const r = await fetch('/static/examples.json?v=7'); if (!r.ok) throw new Error('The recorded examples did not load'); EX = await r.json(); EX.metrics.median_minutes_to_resolve = null; } return EX; }
 async function example(path, body) {
   await loadExamples(); const [p, query] = path.split('?'), q = new URLSearchParams(query), [, id, what] = p.split('/');
   if (p === 'metrics' || p === 'patterns') return EX[p];
@@ -245,7 +245,7 @@ async function openChat(id, quiet) {
   const human = c.mode === 'human', out = c.status === 'opted_out', ex = c.source === 'example'; $('reply').hidden = !human || out;
   const act = (label, path, cls) => el('button', { textContent: label, className: cls || '', id: 'act-' + path, onclick: async e => { e.target.disabled = true; try { await api(`conversations/${id}/${path}`, {}); await refresh(); } catch (x) { toast(x.message); } e.target.disabled = false; } });
   $('head').replaceChildren(face(s.name || s.awb), el('div', {}, el('b', { textContent: `${s.name}, ${s.brand}` }), el('small', { textContent: c.handoff_reason ? `Needs a person: ${c.handoff_reason}` : `${s.awb}, attempt ${s.attempt_no}` })), src(c.source), tag(c),
-    c.status === 'active' && !human && !ex ? act(({ reminder: 'Skip wait: send reminder', call: 'Skip wait: ring customer', desk: 'Skip wait: hand to desk' })[c.next_step], 'skip-wait') : '', out ? '' : human ? act('Hand back to agent', 'handback') : act('Take over', 'takeover', 'main'));
+    c.status === 'active' && c.call === 'ringing' ? el('button', { className: 'main', id: 'act-answer', title: 'It rings for one minute', textContent: 'Ringing: answer as the customer', onclick: () => window.open('/chat/' + c.token, '_blank') }) : c.status === 'active' && !human && !ex ? act(({ reminder: 'Skip wait: send reminder', call: 'Skip wait: ring customer', desk: 'Skip wait: hand to desk' })[c.next_step], 'skip-wait') : '', out ? '' : human ? act('Hand back to agent', 'handback') : act('Take over', 'takeover', 'main'));
   journeyView(d);
   $('stream').replaceChildren(...d.messages.map((m, i) => { const b = el('div', { className: 'bubble ' + m.sender + (i >= before ? ' new' : ''), textContent: m.text }, el('time', { textContent: ({ agent: 'Agent', ops: 'Desk', customer: 'Customer' })[m.sender] + ', ' + when(m.created_at) })); if (before < 0) b.style.animationDelay = Math.min(i * 70, 700) + 'ms'; return b; })); $('stream').scrollTop = $('stream').scrollHeight;
   const send = async (action, payload, b) => { b.disabled = true; if (!ex) toast('Sending to the TMS'); try { const r = await api(`conversations/${id}/action`, { action, payload }); toast(r.result === 'pending' ? 'The TMS is slow. This will keep retrying.' : 'Saved in the TMS'); await refresh(); } catch (x) { toast(x.message); } b.disabled = false; };
