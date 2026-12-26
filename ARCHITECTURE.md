@@ -86,7 +86,7 @@ Switched on with `EVAL_HOOKS_ENABLED=true`. They use the same agent and write co
 - `POST /api/eval/conversations` with `{"awb", "tms_api_key"}` reads the NDR with that key and returns the first message.
 - `POST /api/eval/conversations/{id}/messages` with `{"text"}` returns the replies after the write has finished, or "still being saved" if the TMS gives no clear answer in time.
 
-## Main choices, and why
+## Main choices and trade-offs
 
 | Choice | Why | What it costs |
 |---|---|---|

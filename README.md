@@ -4,6 +4,8 @@
 
 An agent that messages customers after a failed delivery, in English, Hinglish, Hindi or Tamil, fixes the problem, and writes the result to the transport system (TMS). The NDR desk watches every chat in a console and can take over.
 
+**For reviewers:** [setup](#run-it) · [.env.example](.env.example) · [test logins](#test-logins) · [feature status](#feature-status) · [AI usage log](#ai-usage-log) · [architecture](ARCHITECTURE.md)
+
 ## Start here: talk to the agent yourself
 
 **[Be the customer](https://ndr-rescue-nhwn.onrender.com/#play/try)** opens your own private chat with the real agent. There is no sign-in, and only you can see it. It runs on a stand-in TMS that you can break, so nothing you do reaches the shared chats, the numbers on the console or the TMS sandbox.
@@ -33,6 +35,37 @@ Use Chrome with the sound on. The voice comes from your own computer, so Tamil n
 - **Customer chat:** `/chat/{token}`, linked from each shipment in the console
 - **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md), how it is built, and how one message and one write travel through it
 - **Discovery note:** [docs/discovery.md](docs/discovery.md)
+
+## Test logins
+
+**There are none, and none are needed.** Every page is open, so no username or password is asked for:
+
+| To test | Open |
+|---|---|
+| The agent, as a customer | [https://ndr-rescue-nhwn.onrender.com/#play/try](https://ndr-rescue-nhwn.onrender.com/#play/try) |
+| The ops console, as the desk | [https://ndr-rescue-nhwn.onrender.com/#inbox](https://ndr-rescue-nhwn.onrender.com/#inbox) |
+| What the brief asked for, with a button to each part | [https://ndr-rescue-nhwn.onrender.com/#map](https://ndr-rescue-nhwn.onrender.com/#map) |
+| The two test hooks | [Test hooks](#test-hooks). They need only a TMS sandbox key of your own |
+
+The console is shared, so other visitors see the same chats. All customers in it are made up. To close it on your own copy, set `CONSOLE_PASSWORD`.
+
+## Feature status
+
+"Done" means built, tested and working on the live site. The last column says what is still missing.
+
+| Item | Status | Where to see it | Limit |
+|---|---|---|---|
+| **M1** Discovery note | Done | [docs/discovery.md](docs/discovery.md), 2 pages | |
+| **M2** TMS integration: retries, rate limit, pagination, safe writes | Done | `app/tms.py`, [Reliability center](https://ndr-rescue-nhwn.onrender.com/#trust) | |
+| **M3** Conversation agent: four languages, a new slot, address with pincode check, landmark, prepaid, one reminder, polite close | Done | [Be the customer](https://ndr-rescue-nhwn.onrender.com/#play/try) | Wording nobody has tested can still end in a menu or with the desk |
+| **M4** Write-back and a timeline per shipment | Done | [Rescue inbox](https://ndr-rescue-nhwn.onrender.com/#inbox), open any chat | On the free demo host, timelines are cleared on a restart. Changes already in the TMS stay |
+| **M5** Ops console: filters, chat view, takeover, metrics | Done | [Rescue inbox](https://ndr-rescue-nhwn.onrender.com/#inbox) | No login per person |
+| **M6** Safety: masking, no promises, STOP | Done | [Safety](#safety) | On the free demo host, the app's own list of STOPs is cleared on a restart |
+| **G1** Eval on the 300 samples, and ₹ per rescue | Done | [Tests and results](#tests-and-results) | The rules were written with these samples in view |
+| **G2** Settings per brand | Done | [app/brands.json](app/brands.json) | Changed in the file, not on a page |
+| **Bonus** Outbound voice call | **Partial** | [Hear the voice call](#hear-the-voice-call) | It rings in the browser, not on a phone line |
+| **Bonus** Pincode serviceability check | Done | Give a new address in any chat | |
+| **Bonus** Replies in Hindi and Tamil script | Done | [Be the customer](https://ndr-rescue-nhwn.onrender.com/#play/try) | |
 
 ## How it works
 
@@ -185,6 +218,34 @@ This console page works out fewer returns × cost of a return from four numbers 
 ## Deploy
 
 One container, one process: the rate limiter and chat locks live in memory. On Render, [open the Blueprint](https://render.com/deploy?repo=https://github.com/shrevid03/dellivery-ndr-rescue): it sets up the app on the free plan, with nothing to fill in. The Dockerfile works on any other container host. Use Postgres (`DATABASE_URL`) unless the disk is permanent, or opt-outs are lost on restart.
+
+## AI usage log
+
+**In short:** Claude Code, an AI coding tool, wrote the code, tests, documents and drawings in this repo, and proposed most of the design. Shreya set the direction, supplied reviews and a design prototype, tried the live app, and approved each release on 26 December. Every commit names Claude as co-author.
+
+| When | What shreya did | What Claude Code did |
+|---|---|---|
+| 22 Dec | Brought the brief and the pilot pack. Suggested the digital twin, red teaming and the voice agent, and agreed to leave graph neural networks out | Wrote the discovery note, TMS client, agent, console, tests, red-team chats and twin |
+| 23 to 25 Dec | Chose free hosting over a paid plan, and Gemini as the backup model. Created its key and put it on the host. Asked for a second version | Created the repo, matched the client to the real sandbox, deployed, and wrote 266 new test chats and the reading by meaning |
+| 26 Dec, midday | Supplied a written code review, with ideas for a priority score and an impact simulator | Checked each point against the code, fixed the real bugs and built both ideas |
+| 26 Dec, afternoon | Supplied an HTML prototype of a new console, and asked for more animation, more graphics and a guide for judges. Supplied two more written reviews | Built the new console, private test chats, transaction inspector and separate read and write health |
+| 26 Dec, evening | Answered the voice call out loud, reported that Claude's first steps for it did not work, and asked if judges would know about it | Added the one-click call, wrote ARCHITECTURE.md and drafted this log |
+
+**TO CONFIRM BEFORE THIS GOES ON MAIN:** _shreya, which tool, if any, wrote the prototype and the three reviews?_
+
+**What the AI got wrong, and how it came to light**
+
+| Mistake | Found by |
+|---|---|
+| STOP in one chat did not stop the customer's other open chats | The first review shreya supplied |
+| A booking that was still being saved was called "already booked" | The first review shreya supplied |
+| The impact simulator did not show a loss when the hoped-for rate was above today's | A later review shreya supplied |
+| A Hindi message asking for delivery tomorrow morning was read as "already received" | Claude, testing the live app |
+| 7 of the 8 buttons on the Judge's map could not be clicked on a laptop, after Claude had reported that the pages worked | Claude, in a later browser check |
+
+**How far to trust the tests:** Claude wrote both the code and its tests, so passing tests are not independent proof. The results against the real TMS sandbox are the stronger evidence.
+
+**AI inside the app:** Gemini is optional. It only picks a label for masked text that the rules cannot read. It never writes a message to a customer and never changes the TMS. See [Safety](#safety).
 
 ## Known limits
 
