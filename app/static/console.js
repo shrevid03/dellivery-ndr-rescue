@@ -208,6 +208,27 @@ function linkView(l, s) {
   return [el('h2', { textContent: 'Linked failed deliveries' }), el('div', { style: 'font-size:14px', textContent: `${l.one_step_total} in ${s.pincode}, ${l.two_steps_total} in the pincodes next to it.` }),
     ...l.runs.map(r => el('div', { style: 'font-size:14px;color:var(--accent);margin-top:4px', textContent: `${r.count} already booked nearby on ${dayName(r.date)}, ${r.slot}. The same run could cover this one.` })), el('ol', {}, [...l.one_step, ...l.two_steps].slice(0, 6).map(row))];
 }
+// One write, from the customer's yes to the TMS's answer. The server has already hidden the personal details.
+const TRAIL = { stored: 'Stored here first, then sent', no_answer: 'No clear answer, so it stays queued', refused: 'The TMS refused it', confirmed: 'The TMS confirmed it' };
+const FINAL = { done: ['Confirmed by the TMS', 'ok'], pending: ['Still being saved', 'wait'], rejected: ['Refused by the TMS', 'no'] };
+function proofView(writes, check, note) {
+  if (!writes.length) return el('div', { className: 'proof' }, el('h2', { textContent: 'Transaction inspector' }), el('p', { className: 'small', textContent: 'Nothing has been sent to the TMS for this chat. A write needs a clear yes first.' }));
+  const verdicts = {}, record = el('pre', { hidden: true }), part = (title, ...kids) => el('section', {}, el('h3', { textContent: title }), ...kids);
+  const cards = writes.map((w, i) => {
+    const [label, cls] = FINAL[w.status], a = w.agreed, verdict = verdicts[w.id] = el('p', { textContent: w.status === 'done' ? 'The TMS answered yes to this request.' + (check ? ' Read the shipment back to check it independently.' : '') : 'Nothing to compare yet, because the TMS has not confirmed it.' });
+    return el('details', { className: 'tx ' + cls, open: i === writes.length - 1 }, el('summary', {}, el('b', { textContent: ACT[w.action] || w.action }), el('span', { className: 'txs', textContent: label })),
+      part(a?.by === 'desk' ? 'What the desk asked for' : 'What the customer agreed to', a?.plan?.length ? el('p', { textContent: a.plan.join('; ') }) : '', a?.words ? el('blockquote', { textContent: a.words }) : '', el('time', { textContent: a ? when(a.at) : 'Not recorded' })),
+      part('Request sent, personal details hidden', el('pre', { textContent: JSON.stringify(JSON.parse(w.payload), null, 2) })),
+      part('Write identifier', el('p', {}, el('code', { textContent: w.key + '…' })), el('p', { className: 'small', textContent: 'Every retry reuses this key, so the TMS can tell a repeat from a new request.' })),
+      part(`History, ${w.tries} ${w.tries === 1 ? 'round' : 'rounds'} of sending`, el('ol', {}, w.trail.map(t => el('li', { className: t.step }, el('span', { textContent: TRAIL[t.step] + (t.read_back ? ', found by reading the shipment back' : '') + (t.note ? `: ${t.note}` : '') }), el('time', { textContent: when(t.at) })))), el('p', { className: 'small', textContent: 'One round can hold several quick tries.' })),
+      part('Outcome', el('p', { className: 'out', textContent: label + (w.status === 'rejected' && w.error ? `: ${w.error}` : '') })), part('Check against the TMS record', verdict));
+  });
+  const btn = el('button', { textContent: 'Read the shipment back from the TMS', hidden: !check, onclick: async () => {
+    btn.disabled = true; record.hidden = false; record.textContent = 'Asking the TMS';
+    try { const r = await check(); record.textContent = JSON.stringify(r.record, null, 2); for (const [id, same] of Object.entries(r.matches)) { verdicts[id].textContent = same ? 'Match: the TMS record holds exactly this change.' : 'Different: the TMS record does not show this change now. Someone may have changed it since.'; verdicts[id].className = same ? 'match' : 'differ'; } }
+    catch (x) { record.textContent = x.message; } btn.disabled = false; } });
+  return el('div', { className: 'proof' }, el('h2', { textContent: 'Transaction inspector' }), ...cards, note ? el('p', { className: 'small', textContent: note }) : '', btn, record);
+}
 function priorityView(p) {
   const g = art(`<svg class="gauge" viewBox="0 0 100 78" aria-hidden="true"><path d="M16 66a40 40 0 1 1 68 0" stroke="#eee0c2"/><path class="val" d="M16 66a40 40 0 1 1 68 0" pathLength="100" stroke="#d98a2b" stroke-dasharray="100 200" stroke-dashoffset="100"/><text x="50" y="56">${Number(p.score)}</text></svg>`, 'span');
   requestAnimationFrame(() => requestAnimationFrame(() => g.querySelector('.val').style.strokeDashoffset = 100 - p.score));
@@ -231,7 +252,7 @@ async function openChat(id, quiet) {
   const days = [0, 1, 2, 3].map(n => new Date(Date.now() + n * 864e5)).map(x => ({ iso: x.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), name: x.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) })).filter(x => !x.name.startsWith('Sun'));
   const day = el('select', { ariaLabel: 'Day' }, days.map(x => el('option', { value: x.iso, textContent: x.name }))), slot = el('select', { ariaLabel: 'Slot' }, ['morning', 'afternoon', 'evening'].map(x => el('option', { value: x, textContent: x })));
   const f = (ph, v = '') => el('input', { placeholder: ph, ariaLabel: ph, value: v }), l1 = f('House number, street', s.line1), lm = f('Landmark', s.landmark), ct = f('City', s.city), pin = f('Pincode', s.pincode), has = a => d.writes.some(w => w.action === a && w.status !== 'rejected');
-  const tms = el('pre', { hidden: true }), linked = el('div', { className: 'linked' }); api(`conversations/${id}/links`).then(l => linked.replaceChildren(...linkView(l, s))).catch(() => {});
+  const linked = el('div', { className: 'linked' }); api(`conversations/${id}/links`).then(l => linked.replaceChildren(...linkView(l, s))).catch(() => {});
   const mark = k => /done|confirmed|started/.test(k) ? 'key' : /desk|waiting|rejected|opted|declined|missed/.test(k) ? 'warn' : '';
   $('side').replaceChildren(...[briefView(c.brief), el('h2', { textContent: 'Shipment' }), el('dl', {}, [['Reason', REASON[s.reason] || s.reason], ['Courier said', s.remark], ['Item', `${s.item}, ₹${s.cod_amount}`], ['Phone', s.phone], ['Address', `${s.line1}, ${s.city} ${s.pincode}`], ['Language', LANG[c.lang]]].flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])),
     c.token ? el('p', { style: 'margin-top:10px' }, el('a', { href: '/chat/' + c.token, target: '_blank', textContent: 'Open the customer’s chat' })) : '',
@@ -239,8 +260,8 @@ async function openChat(id, quiet) {
       has('reattempt') ? el('span', { textContent: d.writes.some(w => w.action === 'reattempt' && w.status === 'done') ? 'A re-attempt is already booked.' : 'A re-attempt is still being saved in the TMS.' }) : el('div', { className: 'form' }, el('div', { className: 'two f' }, day, slot), el('button', { textContent: 'Book re-attempt', onclick: e => send('reattempt', { date: day.value, slot: slot.value }, e.target) })),
       has('address') ? el('span', { textContent: d.writes.some(w => w.action === 'address' && w.status === 'done') ? 'The address is already updated.' : 'The new address is still being saved in the TMS.' }) : el('details', {}, el('summary', { textContent: 'Update address' }), el('div', { className: 'form' }, l1, lm, el('div', { className: 'two f' }, ct, pin), el('button', { textContent: 'Save address', onclick: e => send('address', { line1: l1.value, landmark: lm.value, city: ct.value, pincode: pin.value }, e.target) }))),
       el('div', { className: 'two f' }, el('button', { textContent: 'Switch to prepaid', disabled: has('prepaid'), onclick: e => send('prepaid', {}, e.target) }), el('button', { textContent: 'Return (RTO)', disabled: has('rto'), onclick: e => confirm('Send this parcel back to the brand?') && send('rto', {}, e.target) })))) : '',
-    priorityView(d.priority), linked, el('h2', { textContent: 'Timeline' }), el('ol', { className: 'line' }, d.events.filter(e => !e.kind.startsWith('message_') || e.kind === 'message_blocked').map(e => el('li', { textContent: story(e), className: mark(e.kind) }, el('time', { textContent: when(e.created_at) })))),
-    ex ? '' : el('button', { textContent: 'Check the TMS record', style: 'margin-top:12px', onclick: async () => { tms.hidden = false; tms.textContent = 'Asking the TMS'; try { tms.textContent = JSON.stringify((await api(`conversations/${id}/tms`)).record, null, 2); } catch (x) { tms.textContent = x.message; } } }), tms].filter(Boolean));
+    proofView(d.writes, ex ? null : () => live(`conversations/${id}/tms`), ex ? 'A recording, so there is no TMS record to read back.' : ''), el('h2', { textContent: 'Timeline' }), el('ol', { className: 'line' }, d.events.filter(e => !e.kind.startsWith('message_') || e.kind === 'message_blocked').map(e => el('li', { textContent: story(e), className: mark(e.kind) }, el('time', { textContent: when(e.created_at) })))),
+    priorityView(d.priority), linked].filter(Boolean));
   if (!quiet) { $('side').scrollTop = 0; loadList().catch(() => {}); }
 }
 $('reply').onsubmit = async e => { e.preventDefault(); const t = $('text').value.trim(); if (!t) return; try { await api(`conversations/${current}/send`, { text: t }); $('text').value = ''; await refresh(); } catch (x) { toast(x.message); } };

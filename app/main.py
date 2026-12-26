@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import clock, demo, llm
+from . import clock, demo, llm, proof
 from .agent import RESCUES, Agent
 from .brands import all_brands
 from .config import settings
@@ -49,6 +49,31 @@ class Action(BaseModel):
 
 class Login(BaseModel):
     password: str
+
+
+def chat_detail(service: Service, agent: Agent, cid: str) -> dict:
+    """One chat with its shipment, timeline, writes and priority."""
+    conv = service.conv(cid)
+    if not conv:
+        raise HTTPException(404, "No such conversation")
+    ship = service.shipment(conv["shipment_id"])
+    ship["phone"] = mask_phone(ship["phone"])
+    ship.pop("phone_hash")
+    state = conv.pop("state")
+    call = (state.get("call") or {}).get("status")
+    if conv["status"] == "handoff":
+        wish = state.get("wish") or {}
+        last = [m["text"] for m in service.messages(cid) if m["sender"] == "customer"][-1:]
+        conv["brief"] = {"why": conv["handoff_reason"], "last": last[0] if last else None, "day": wish.get("day"), "slot": wish.get("slot"),
+                         "address": wish.get("address"), "note": state.get("note"), "alt_phone": mask_phone(state.get("alt_phone")) if state.get("alt_phone") else None,
+                         "saved": [r["action"] for r in service.db.all("SELECT action FROM writes WHERE shipment_id = ? AND status = 'done' ORDER BY id", (ship["id"],))],
+                         "next": agent.next_step(conv["handoff_reason"] or "")}
+    conv["call"] = call
+    conv["next_step"] = ("reminder" if not conv["reminded_at"] else "call" if not call and settings.voice_enabled
+                         and all_brands().get(ship["brand"], all_brands()["default"])["voice"] and not conv["first_reply_at"] else "desk")
+    events = service.db.all("SELECT id, kind, detail, created_at FROM events WHERE shipment_id = ? ORDER BY id", (ship["id"],))
+    return {"conversation": conv, "shipment": ship, "messages": service.messages(cid), "events": events, "writes": proof.writes(service.db, ship),
+            "priority": score(ship, bookings_by_pincode(service.db, ship["tenant_id"]).get(ship["pincode"], 0))}
 
 
 def create_app(service: Service | None = None, background: bool = True) -> FastAPI:
@@ -217,28 +242,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
 
     @app.get("/api/console/conversations/{cid}", dependencies=ops)
     def conversation(cid: str):
-        conv = service.conv(cid)
-        if not conv:
-            raise HTTPException(404, "No such conversation")
-        ship = service.shipment(conv["shipment_id"])
-        ship["phone"] = mask_phone(ship["phone"])
-        ship.pop("phone_hash")
-        state = conv.pop("state")
-        call = (state.get("call") or {}).get("status")
-        if conv["status"] == "handoff":
-            wish = state.get("wish") or {}
-            last = [m["text"] for m in service.messages(cid) if m["sender"] == "customer"][-1:]
-            conv["brief"] = {"why": conv["handoff_reason"], "last": last[0] if last else None, "day": wish.get("day"), "slot": wish.get("slot"),
-                             "address": wish.get("address"), "note": state.get("note"), "alt_phone": mask_phone(state.get("alt_phone")) if state.get("alt_phone") else None,
-                             "saved": [r["action"] for r in service.db.all("SELECT action FROM writes WHERE shipment_id = ? AND status = 'done' ORDER BY id", (ship["id"],))],
-                             "next": agent.next_step(conv["handoff_reason"] or "")}
-        conv["call"] = call
-        conv["next_step"] = ("reminder" if not conv["reminded_at"] else "call" if not call and settings.voice_enabled
-                             and all_brands().get(ship["brand"], all_brands()["default"])["voice"] and not conv["first_reply_at"] else "desk")
-        events = service.db.all("SELECT id, kind, detail, created_at FROM events WHERE shipment_id = ? ORDER BY id", (ship["id"],))
-        writes = service.db.all("SELECT action, payload, status, tries, error, updated_at FROM writes WHERE shipment_id = ? ORDER BY id", (ship["id"],))
-        return {"conversation": conv, "shipment": ship, "messages": service.messages(cid), "events": events, "writes": writes,
-                "priority": score(ship, bookings_by_pincode(service.db, ship["tenant_id"]).get(ship["pincode"], 0))}
+        return chat_detail(service, agent, cid)
 
     @app.get("/api/console/conversations/{cid}/links", dependencies=ops)
     def links(cid: str):
@@ -253,7 +257,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             raise HTTPException(404, "No such conversation")
         ship = service.shipment(conv["shipment_id"])
         try:
-            return {"record": service.client(ship["tenant_id"]).shipment(ship["awb"])}
+            return proof.compare(service.db, service.client(ship["tenant_id"]), ship)
         except TMSError as exc:
             raise HTTPException(503, str(exc))
 

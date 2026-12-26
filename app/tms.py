@@ -275,9 +275,13 @@ class TMSClient:
 
     def landed(self, action: str, awb: str, payload: dict) -> bool:
         try:
-            ship = self.shipment(awb)
+            return self.shows(self.shipment(awb), action, payload)
         except TMSError:
             return False
+
+    @staticmethod
+    def shows(ship: dict, action: str, payload: dict) -> bool:
+        """Does this shipment record hold this write?"""
         # Read the exact fields. The record always has an "opted_out" field and a timeline of
         # older bookings, so searching its whole text would find writes that never happened.
         if action == "reattempt":

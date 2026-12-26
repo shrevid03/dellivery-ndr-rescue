@@ -191,7 +191,7 @@ class Service:
                                               "conversation_id": conv["id"] if conv else None, "action": action, "payload": body,
                                               "idem_key": key, "status": "pending", "created_at": clock.ts(), "updated_at": clock.ts()})
                 live = self.live_write(ship["id"], action)
-                self.event(ship, "write_requested", conv["id"] if conv else None, action=action, **payload)
+                self.event(ship, "write_requested", conv["id"] if conv else None, action=action, write=live["id"], **payload)
             return self.send(live, ship)
 
     def send(self, row: dict, ship: dict, background=False) -> tuple[str, str]:
@@ -201,14 +201,14 @@ class Service:
                                                        background=background, maybe_applied=row["tries"] > 0)
         except TMSRejected as exc:
             self.db.update("writes", row["id"], status="rejected", error=exc.message, tries=row["tries"] + 1, updated_at=clock.ts())
-            self.event(ship, "write_rejected", cid, action=action, status=exc.status, message=exc.message)
+            self.event(ship, "write_rejected", cid, action=action, write=row["id"], status=exc.status, message=exc.message)
             return "rejected", exc.message
         except TMSUnavailable as exc:
             self.db.update("writes", row["id"], error=str(exc), tries=row["tries"] + 1, updated_at=clock.ts())
-            self.event(ship, "write_waiting", cid, action=action, message=str(exc))
+            self.event(ship, "write_waiting", cid, action=action, write=row["id"], message=str(exc))
             return "pending", str(exc)
         self.db.update("writes", row["id"], status="done", error=None, tries=row["tries"] + 1, updated_at=clock.ts())
-        self.event(ship, "write_done", cid, action=action, reconciled=bool(isinstance(res, dict) and res.get("reconciled")), **row["payload"])
+        self.event(ship, "write_done", cid, action=action, write=row["id"], reconciled=bool(isinstance(res, dict) and res.get("reconciled")), **row["payload"])
         return "done", ""
 
     def pending_writes(self) -> list[dict]:
