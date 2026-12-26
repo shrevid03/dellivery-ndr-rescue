@@ -2,7 +2,27 @@
 
 // ---- town: weather buttons
 
-document.querySelectorAll('#skyctl button').forEach(b => { b.setAttribute('aria-pressed', 'false'); b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; document.querySelectorAll('#skyctl button').forEach(x => x.setAttribute('aria-pressed', x === b && on)); city.sky(on ? b.dataset.sky : null); }; });
+document.querySelectorAll('[data-sky]').forEach(b => { b.setAttribute('aria-pressed', 'false'); b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; document.querySelectorAll('[data-sky]').forEach(x => x.setAttribute('aria-pressed', x === b && on)); city.sky(on ? b.dataset.sky : null); }; });
+
+// ---- town: the camera. "Fly over" visits the pins one by one and shows the chat behind each.
+
+(() => {
+  let at = -1, timer = 0; const hero = $('hero'), home = { x: 0, y: 0, z: 1, f: 0 }, flying = () => at >= 0;
+  city.onCamera = moved => { $('recentre').hidden = !moved || flying(); }; city.onDrag = () => { if (flying()) hold(); };
+  const hold = () => { clearTimeout(timer); timer = 0; };
+  function visit(i) {
+    const pins = city.pins; if (!pins.length) return land(); at = (i + pins.length) % pins.length; const p = pins[at], c = p.chat.row; city.star = p.chat.id; city.goTo({ x: p.h.x + .5, y: p.h.y + .5, z: innerWidth <= 720 ? 1.7 : 2.1, f: 1 });
+    const card = $('citycard'), line = el('p', { className: 'bubble ' + (c.last_sender || 'agent'), textContent: (c.last_text || '').replace(/\n+/g, ' ') });
+    card.replaceChildren(el('div', { className: 'who' }, face(c.name || c.awb, c.priority), el('div', {}, el('b', { textContent: c.name || c.awb }), el('small', { textContent: `${c.brand}, ${LANG[c.lang]}` })), tag(c)), el('p', { className: 'why', textContent: `Delivery failed: ${(REASON[c.reason] || c.reason).toLowerCase()}` }), line,
+      el('div', { className: 'steps' }, el('button', { innerHTML: Art.icon.left, ariaLabel: 'Previous customer', onclick: () => { hold(); visit(at - 1); } }), el('button', { innerHTML: Art.icon.right, ariaLabel: 'Next customer', onclick: () => { hold(); visit(at + 1); } }), el('button', { className: 'main', textContent: 'Read the chat', onclick: () => { land(); openChat(c.id); } }), el('button', { textContent: 'Land', onclick: land })));
+    card.hidden = false; card.getAnimations().forEach(a => a.cancel()); if (!Fx.off()) card.animate([{ opacity: 0, transform: 'translateY(18px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 850, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'backwards' });
+    clearTimeout(timer); timer = Fx.off() ? 0 : setTimeout(() => flying() && page === 'tower' ? visit(at + 1) : 0, 6400);
+  }
+  function land() { hold(); at = -1; city.star = null; hero.classList.remove('flying'); $('citycard').hidden = true; $('flybtn').querySelector('span').textContent = 'Fly over'; city.goTo(home); }
+  $('flybtn').onclick = () => { if (flying()) return land(); if (!city.pins.length) return toast('There are no chats to visit yet'); hero.classList.add('flying'); $('flybtn').querySelector('span').textContent = 'Land'; visit(0); };
+  $('zoomin').onclick = () => { hold(); city.goTo({ z: city.cam.z * 1.4 }, 420); }; $('zoomout').onclick = () => { hold(); city.goTo({ z: city.cam.z / 1.4 }, 420); }; $('recentre').onclick = () => city.goTo(home, 900);
+  $('fullbtn').hidden = !hero.requestFullscreen; $('fullbtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : hero.requestFullscreen().catch(() => {}); addEventListener('hashchange', () => { if (flying() && page !== 'tower') land(); }); window.landTown = () => flying() && land();
+})();
 
 // ---- reliability: the bridge is down when the TMS answers, and up when it does not
 

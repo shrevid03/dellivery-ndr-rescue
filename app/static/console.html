@@ -35,7 +35,8 @@
     <div class="citytip" id="citytip" hidden></div>
     <div class="herotext"><h2>Every failed delivery gets a second chance</h2><p id="herostat">Looking for chats</p>
       <div class="herobtns"><button class="main" data-story>Watch the story</button><button data-tour>Take the guided tour</button></div></div>
-    <div class="skyctl" id="skyctl" role="group" aria-label="Weather in the town"><button data-sky="day" title="Daytime" aria-label="Daytime"><i data-art="icon.sun"></i></button><button data-sky="night" title="Night" aria-label="Night"><i data-art="icon.moon"></i></button><button data-sky="rain" title="Rain" aria-label="Rain"><i data-art="icon.rain"></i></button></div>
+    <div class="skyctl" id="skyctl"><button id="flybtn" class="wide"><i data-art="icon.fly"></i><span>Fly over</span></button><button id="zoomin" title="Zoom in" aria-label="Zoom in"><i data-art="icon.plus"></i></button><button id="zoomout" title="Zoom out" aria-label="Zoom out"><i data-art="icon.minus"></i></button><button id="recentre" title="Back to the start" aria-label="Back to the start" hidden><i data-art="icon.centre"></i></button><button data-sky="day" title="Daytime" aria-label="Daytime"><i data-art="icon.sun"></i></button><button data-sky="night" title="Night" aria-label="Night"><i data-art="icon.moon"></i></button><button data-sky="rain" title="Rain" aria-label="Rain"><i data-art="icon.rain"></i></button><button id="fullbtn" title="Full screen" aria-label="Full screen"><i data-art="icon.full"></i></button></div>
+    <section class="citycard" id="citycard" aria-live="polite" aria-label="The chat under the camera" hidden></section>
     <ul class="legend citylegend" id="citylegend"></ul>
   </div>
   <div class="kpis" id="numbers" aria-label="Results"></div>
@@ -117,5 +118,5 @@
 <div class="invite" id="invite" hidden><b>Hi, I’m Pip. First time here?</b><p>Watch my story in one minute, or let me show you the whole app.</p><div><button class="main" data-story>Watch the story</button><button data-tour>Show me round</button><button id="nothanks">Not now</button></div></div>
 <div id="toast" role="status" hidden></div>
 <dialog id="login"><form method="dialog" id="loginform" class="form"><b>Sign in to the console</b><input type="password" id="pw" aria-label="Password" placeholder="Password" autocomplete="current-password"><p id="pwerr" role="alert" hidden></p><button class="main">Sign in</button></form></dialog>
-<script src="/static/art.js?v=4"></script><script src="/static/fx.js?v=4"></script><script src="/static/city.js?v=4"></script><script src="/static/console.js?v=4"></script><script src="/static/studio.js?v=4"></script><script src="/static/shows.js?v=4"></script><script src="/static/story.js?v=4"></script><script src="/static/guide.js?v=4"></script>
+<script src="/static/art.js?v=4"></script><script src="/static/fx.js?v=4"></script><script src="/static/sound.js?v=4"></script><script src="/static/city.js?v=4"></script><script src="/static/console.js?v=4"></script><script src="/static/studio.js?v=4"></script><script src="/static/shows.js?v=4"></script><script src="/static/story.js?v=4"></script><script src="/static/guide.js?v=4"></script>
 </body></html>

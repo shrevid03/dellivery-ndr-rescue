@@ -15,7 +15,7 @@
   ];
   async function openOne() { const { conversations } = await api('conversations?status=handoff'); const c = conversations[0] || (await api('conversations')).conversations[0]; if (c && c.id !== current) await openChat(c.id, page !== 'inbox' ? undefined : false); }
 
-  let at = -1, box, spot, last = null, voice = store.get('voice') !== '0', speakId = 0;
+  let at = -1, box, spot, last = null, voice = store.get('voice') === '1', speakId = 0;
   const canTalk = 'speechSynthesis' in window;
   window.pip = { canTalk, on: () => voice, toggle: () => { voice = !voice; store.set('voice', voice ? 1 : 0); }, speak: (...a) => speak(...a), hush: () => hush() };
   function hush() { speakId++; if (canTalk) speechSynthesis.cancel(); document.body.classList.remove('talking'); }
@@ -25,7 +25,7 @@
     u.onstart = () => me === speakId && document.body.classList.add('talking'); u.onend = u.onerror = () => { if (me === speakId) { document.body.classList.remove('talking'); done?.(); } }; speechSynthesis.speak(u);
   }
   function start(e) {
-    if (at >= 0) return; last = e?.currentTarget || document.activeElement; $('invite').hidden = true; $('buddy').hidden = true; store.set('met', 1); window.touring = true; document.body.classList.add('touring'); $('toast').hidden = true;
+    if (at >= 0) return; last = e?.currentTarget || document.activeElement; $('invite').hidden = true; $('buddy').hidden = true; store.set('met', 1); window.landTown?.(); window.touring = true; document.body.classList.add('touring'); $('toast').hidden = true;
     spot = el('div', { id: 'spot' }); box = el('section', { className: 'guide' }); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Guided tour');
     box.innerHTML = `<div class="gpip">${Art.pip()}</div><div class="cap"><span id="g-n"></span><span>Pip, your guide</span></div><h2 id="g-t" tabindex="-1"></h2><p id="g-p"></p><div class="gbar" id="g-bar"></div><div class="gbtn"><button id="g-end">End tour</button><button class="round" id="g-voice"></button><button class="round" id="g-back" aria-label="Back">${Art.icon.left}</button><button class="main" id="g-next">Next</button></div>`;
     document.body.append(spot, box);
@@ -33,12 +33,12 @@
     $('g-end').onclick = end; $('g-back').onclick = () => show(at - 1); $('g-next').onclick = () => at === STEPS.length - 1 ? end() : show(at + 1); $('g-voice').hidden = !canTalk;
     $('g-voice').onclick = () => { voice = !voice; store.set('voice', voice ? 1 : 0); voiceIcon(); voice ? speak($('g-p').textContent) : hush(); }; voiceIcon(); show(0); requestAnimationFrame(follow);
   }
-  function voiceIcon() { $('g-voice').innerHTML = voice ? Art.icon.voice : Art.icon.mute; $('g-voice').title = voice ? 'Turn the voice off' : 'Turn the voice on'; $('g-voice').setAttribute('aria-label', $('g-voice').title); }
+  function voiceIcon() { $('g-voice').innerHTML = voice ? Art.icon.voice : Art.icon.mute + (at <= 0 ? '<span>Let Pip talk</span>' : ''); $('g-voice').className = voice || at > 0 ? 'round' : 'ask'; $('g-voice').title = voice ? 'Turn the voice off' : 'Turn the voice on'; $('g-voice').setAttribute('aria-label', $('g-voice').title); }
   async function show(i) {
     if (i < 0 || i >= STEPS.length) return; at = i; const [where, sel, title, text, run] = STEPS[i]; if (page !== where) go(where); if (where !== 'play') stopPlay();
     const words = typeof text === 'function' ? text() : text; $('g-n').textContent = `${i + 1} of ${STEPS.length}`; $('g-t').textContent = title;
     $('g-p').replaceChildren(...words.split(' ').map((w, n) => { const s = el('span', { textContent: w + ' ' }); s.style.display = 'inline-block'; s.style.whiteSpace = 'pre'; s.style.animationDelay = n * 45 + 'ms'; return s; }));
-    [...$('g-bar').children].forEach((b, n) => b.className = n < i ? 'on' : n === i ? 'now' : ''); $('g-back').disabled = !i; $('g-next').textContent = i === STEPS.length - 1 ? 'Finish' : 'Next'; $('g-t').focus({ preventScroll: true }); speak(words);
+    voiceIcon(); [...$('g-bar').children].forEach((b, n) => b.className = n < i ? 'on' : n === i ? 'now' : ''); $('g-back').hidden = !i; $('g-next').textContent = i === STEPS.length - 1 ? 'Finish' : 'Next'; $('g-t').focus({ preventScroll: true }); speak(words);
     if (run) setTimeout(async () => { if (at === i) try { await run(); } catch { /* the page already says what failed */ } }, 60);
     setTimeout(() => { if (at === i) bring(sel); }, 120);
   }

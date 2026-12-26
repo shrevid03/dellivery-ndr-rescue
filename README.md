@@ -100,18 +100,18 @@ The rescue rate only reflects how often we assumed customers would answer (`BEHA
 
 | Page | What it is for |
 |---|---|
-| **Control tower** | A town with one pin per contacted customer, the results, and where everyone is now |
+| **Control tower** | A town with pins for contacted customers, the results, and where everyone is now. Drag and zoom the town, or pick **Fly over** to visit the chats one by one |
 | **Rescue inbox** | Every chat, filters, the desk brief, takeover, replies and TMS writes |
 | **Agent playground** | Eight recorded chats played step by step with the reason for each step, or a real chat as the customer |
 | **Impact simulator** | What fewer returns could be worth, from assumptions you can change |
 | **Reliability center** | Live state of the app and the TMS, and how a lost reply does not become a second booking |
 | **Judge's map** | What the client asked for, and where to see each part |
 
-**Watch the story** plays a one-minute drawn film of one parcel, from a missed delivery to the second try. `/#story` opens it directly. It is an illustration, not a recording of the app. Pip, the parcel, then gives a spoken or silent tour of about two minutes. The button at the top right stops all animation, and the app starts still for people whose device asks for less motion.
+**Watch the story** plays a one-minute drawn film of one parcel, from a missed delivery to the second try. `/#story` opens it directly. It is an illustration, not a recording of the app. Its music and sounds are made in the browser and play only if the viewer picks sound. Pip, the parcel, then gives a spoken or silent tour of about two minutes. The button at the top right stops all animation, and the app starts still for people whose device asks for less motion.
 
 **Recorded examples.** When there are no live chats, for example while the TMS sandbox is down, the console shows recorded ones and says so on every page. The customers, their messages and the times are made up. The replies, steps and scores come from the real agent, run against the stand-in TMS by `scripts/record_examples.py`. Nothing done to an example reaches the TMS, and live chats take over when they arrive.
 
-There is no build step and no script from another site. The pictures are drawn in code, in `art.js`, `city.js`, `story.js` and `shows.js` under `app/static`. Only the heading font comes from Google Fonts, on the console and not on the customer chat.
+There is no build step and no script from another site. The pictures are drawn in code, in `art.js`, `city.js`, `story.js` and `shows.js`, and the sounds in `sound.js`, under `app/static`. Only the heading font comes from Google Fonts, on the console and not on the customer chat.
 
 ## For the desk
 
