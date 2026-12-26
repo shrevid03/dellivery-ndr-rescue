@@ -223,6 +223,15 @@ One container, one process: the rate limiter and chat locks live in memory. On R
 
 I developed Rescue Studio using an AI-assisted engineering workflow, primarily involving Claude Code and ChatGPT. I directed the feature scope, architectural trade-offs, user experience, iterative reviews, model and hosting choices, and release decisions.
 
+**Ideas and creative direction that were mine:**
+
+- Red teaming the agent with hostile chats, and the digital twin. The brief asked for neither.
+- The look and feel of the console: animated, illustrated, and with a guide that walks judges through it.
+- Asking whether deliveries could be linked in a graph, one or two hops apart. That became the linked failures the desk sees.
+- Using a second AI to challenge the first one's work.
+- Shipping everything that did not depend on the TMS sandbox when it went down on 26 December, instead of waiting for it.
+- Asking whether judges would find the voice call. That led to the one-click "Let the agent ring me".
+
 Claude Code generated the implementation, tests, documentation and illustrations. ChatGPT provided additional code reviews, architectural recommendations and a UI prototype. Findings from these reviews informed subsequent implementation and validation passes.
 
 AI-generated outputs were challenged through regression tests, adversarial scenarios, browser testing, real TMS sandbox checks and hands-on testing of the live application.
@@ -231,10 +240,10 @@ AI-generated outputs were challenged through regression tests, adversarial scena
 
 | When | What I did | What the AI tools did |
 |---|---|---|
-| 22 Dec | Brought the brief and the pilot pack. Suggested the digital twin, red teaming and the voice agent, and agreed to leave graph neural networks out | Claude Code proposed the design and wrote the discovery note, TMS client, agent, console, tests, red-team chats and twin |
+| 22 Dec | Brought the brief and the pilot pack. Suggested the digital twin, red teaming and the voice agent. Asked about graph networks, and agreed to keep only simple links | Claude Code proposed the design and wrote the discovery note, TMS client, agent, console, tests, red-team chats and twin |
 | 23 to 25 Dec | Chose free hosting over a paid plan, and Gemini as the backup model. Created its key and put it on the host. Asked for a second version | Claude Code created the repo, matched the client to the real sandbox, deployed, and wrote 266 new test chats and the reading by meaning |
 | 26 Dec, midday | Had ChatGPT review the code, and passed its findings to Claude Code | ChatGPT found bugs and suggested a priority score and an impact simulator. Claude Code checked each point against the code, fixed the real bugs and built both ideas |
-| 26 Dec, afternoon | Asked for a new console with more animation, more graphics and a guide for judges. Ran two more reviews | ChatGPT made an HTML prototype and wrote the two reviews. Claude Code built the new console, private test chats, transaction inspector and separate read and write health |
+| 26 Dec, afternoon | Set the direction for a new console: more animation, more graphics and a guide for judges. Ran two more reviews | ChatGPT made an HTML prototype and wrote the two reviews. Claude Code built the new console, private test chats, transaction inspector and separate read and write health |
 | 26 Dec, evening | Answered the voice call out loud, reported that Claude's first steps for it did not work, and asked if judges would know about it | Claude Code added the one-click call, wrote ARCHITECTURE.md and drafted the tables in this log |
 
 **What the AI got wrong, and how it came to light**
