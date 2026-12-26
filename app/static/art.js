@@ -28,7 +28,7 @@ const Art = (() => {
     play: line('M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM10 8.5v7l5.5-3.5z'), impact: line('M4 20V4M4 20h16M8 16l4-5 3 3 5-7M16 7h4v4'),
     trust: line('M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5'), map: line('M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20'),
     check: line('M5 12.5l4.5 4.5L19 7'), alert: line('M12 6v7M12 17v0'), wait: line('M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18'), stop: line('M7 7l10 10M17 7 7 17'),
-    voice: line('M4 10v4h4l5 4V6L8 10zM16 9q2 3 0 6M18.5 6.5q4 5.5 0 11'), mute: line('M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4'), motion: line('M3 8h11M3 12h16M3 16h8M16 5l3 3-3 3'), left: line('M14 6l-6 6 6 6'), right: line('M10 6l6 6-6 6'), user: line('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21q1-7 8-7t8 7'),
+    voice: line('M4 10v4h4l5 4V6L8 10zM16 9q2 3 0 6M18.5 6.5q4 5.5 0 11'), mute: line('M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4'), motion: line('M3 8h11M3 12h16M3 16h8M16 5l3 3-3 3'), left: line('M14 6l-6 6 6 6'), pause: line('M8 5v14M16 5v14'), go: line('M8 5.5v13l10-6.5z'), sun: line('M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400'), moon: line('M19.500 14.500A8 8 0 1 1 9.500 4.500a6.500 6.500 0 0 0 10 10'), rain: line('M7 14a4 4 0 0 1 .5-8 5 5 0 0 1 9.500 1.500 3.300 3.300 0 0 1 0 6.500M9 17l-1 3M13 17l-1 3M17 17l-1 3'), right: line('M10 6l6 6-6 6'), user: line('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21q1-7 8-7t8 7'),
     back: line('M4 9h10a5 5 0 0 1 0 10H9M4 9l4-4M4 9l4 4'), phone: line('M6 3h12v18H6zM11 18h2'), heart: line('M12 20 4.5 12.5a4.5 4.5 0 0 1 7.5-5 4.5 4.5 0 0 1 7.5 5z'),
   };
 
@@ -52,6 +52,7 @@ const Art = (() => {
   const street = () => svg('520 78', `<g class="far" opacity=".5"><path d="M0 60V40h28v-9h22v29h16V34h30v26h22V44h34v16h18V28h24v32h28V42h30v18h20V36h26v24h30V46h28v14h20V30h26v30h26V40h30v20h22V44h40v16z" fill="#8fc3ad"/></g>${house(70, 62, .72, '#f0b08e')}${house(452, 62, .72, '#c8b2e6')}${house(300, 62, .6, '#a9c4f0')}<path d="M0 68h520" stroke="#0c4f3c" stroke-width="14"/><path d="M0 68h520" stroke="#cfe7da" stroke-width="2" stroke-dasharray="16 14" class="roadline"/><g class="ride">${scooter(0, 62, .95)}</g>`, 'street');
 
   const empty = svg('240 150', `<ellipse cx="120" cy="134" rx="92" ry="9" fill="#e4e9d8"/>${house(66, 130, 1.15)}<g class="float b"><path d="M108 28h74q12 0 12 12v28q0 12-12 12h-42l-16 14V80h-16q-12 0-12-12V40q0-12 12-12z" fill="#fff" stroke="#d6e4d9" stroke-width="2"/><path d="M114 46h58M114 60h36" stroke="#a9cdb9" stroke-width="5" stroke-linecap="round"/></g>${scooter(164, 128, 1.1)}`);
-  return { pip, icon, scene, street, empty, parcel, house, scooter, svg };
+  const zip = svg('60 50', scooter(30, 42, 1));
+  return { pip, icon, scene, street, zip, empty, parcel, house, scooter, svg };
 })();
 if (typeof document !== 'undefined') document.querySelectorAll('[data-art]').forEach(n => { const [k, sub] = n.dataset.art.split('.'); const a = sub ? Art[k][sub] : Art[k]; n.innerHTML = typeof a === 'function' ? a() : a; });

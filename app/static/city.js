@@ -21,7 +21,7 @@ class City {
     this.w = w; this.h = h; this.canvas.width = w * d; this.canvas.height = h * d;
     this.T = w < 700 ? 27 : 36; this.k = this.T / 36; this.ox = w * (w < 700 ? .5 : .66); this.oy = h * (w < 700 ? .62 : .5); this.sprites = {};
     const hour = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }));
-    this.night = hour >= 18 || hour < 6;
+    this.night = this.mode ? this.mode === 'night' : hour >= 18 || hour < 6;
     const mod = (a, n) => ((a % n) + n) % n, inHub = (x, y) => x >= 1 && x <= 3 && y >= 1 && y <= 2;
     this.tiles = []; this.homes = []; const R = 44;
     for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) {
@@ -117,7 +117,10 @@ class City {
     while (lists.some(l => l.length)) lists.forEach(l => l.length && order.push(l.shift()));
     this.pins = used.slice(0, order.length).map((h, i) => ({ h, chat: order[i], born: old.get(order[i].id)?.born ?? this.t + i * .07, z: h.x + h.y + 1.05 }));
   }
-  set(chats) { const key = chats.map(c => c.id + c.kind).join(); if (key === this.key) return; this.key = key; this.chats = chats; this.place(); this.dirty = true; }
+  sky(mode) { this.mode = mode; this.layout(); }
+  // A chat that has just been rescued gets a delivery and fireworks of its own.
+  cheer(ids) { for (const id of ids) { const p = this.pins.find(x => x.chat.id === id); if (p && !this.still) for (let i = 0; i < 3; i++) this.flights.push({ p, u: -i * .22, big: true }); } }
+  set(chats) { const key = chats.map(c => c.id + c.kind).join(); if (key === this.key) return; this.key = key; const was = new Map((this.chats || []).map(c => [c.id, c.kind])); this.chats = chats; this.place(); this.dirty = true; const won = chats.filter(c => c.kind === 'rescued' && was.has(c.id) && was.get(c.id) !== 'rescued').map(c => c.id); this.cheer(won); return won; }
 
   move(e) {
     const r = this.canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; this.mx = (x / r.width - .5) * -22; this.my = (y / r.height - .5) * -14;
@@ -156,17 +159,31 @@ class City {
       if (o.car) { const [x, y] = o.car.axis === 'x' ? this.P(o.car.at, o.car.lane) : this.P(o.car.lane, o.car.at); if (x > -60 && x < this.w + 60 && y > -40 && y < this.h + 60) this.vehicle(c, o.car); continue; }
       const s = this.sprite(o.kind, o.v ?? 0), [x, y] = this.P(o.x, o.y); c.drawImage(s.s, x - s.ax, y - s.ay, s.W, s.H);
     }
-    if (this.night) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = '#c3bfe6'; c.fillRect(-40, -40, this.w + 80, this.h + 80); c.restore(); }
+    if (this.night) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = '#aeaadf'; c.fillRect(-40, -40, this.w + 80, this.h + 80); c.restore(); }
     const homes = this.pins.filter(p => p.chat.kind === 'rescued');
     if (!this.still && homes.length && this.t > (this.next || .8)) { this.next = this.t + 1.5; const p = homes[Math.floor(Math.random() * homes.length)]; this.flights.push({ p, u: 0 }); }
     for (const p of [...this.pins].sort((a, b) => a.z - b.z)) this.pin(c, p);
     const [hx, hy] = this.P(2, 1.4, 60);
     this.flights = this.flights.filter(f => {
-      f.u += dt / 1.7; const [tx, ty] = this.P(f.p.h.x + .5, f.p.h.y + .5, 34), mxx = (hx + tx) / 2, my = Math.min(hy, ty) - 95 * this.k, at = u => [(1 - u) ** 2 * hx + 2 * u * (1 - u) * mxx + u * u * tx, (1 - u) ** 2 * hy + 2 * u * (1 - u) * my + u * u * ty];
+      f.u += dt / 1.7; if (f.u < 0) return true; const [tx, ty] = this.P(f.p.h.x + .5, f.p.h.y + .5, 34), mxx = (hx + tx) / 2, my = Math.min(hy, ty) - 95 * this.k, at = u => [(1 - u) ** 2 * hx + 2 * u * (1 - u) * mxx + u * u * tx, (1 - u) ** 2 * hy + 2 * u * (1 - u) * my + u * u * ty];
       c.fillStyle = '#2f8f6b'; for (let i = 1; i < 9; i++) { const u = f.u - i * .035; if (u > 0) { const [a, b] = at(u); c.globalAlpha = .55 - i * .055; c.beginPath(); c.arc(a, b, 2.6 - i * .2, 0, 7); c.fill(); } } c.globalAlpha = 1;
-      if (f.u < 1) { const [a, b] = at(f.u); this.parcel(c, a, b, .95 * Math.max(.8, this.k), Math.sin(f.u * 9) * .3); return true; } this.bursts.push({ x: tx, y: ty, u: 0 }); return false; });
-    this.bursts = this.bursts.filter(b => { b.u += dt / .8; if (b.u >= 1) return false; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, r = 34 * (1 - (1 - b.u) ** 3); c.globalAlpha = 1 - b.u; c.fillStyle = ['#2f8f6b', '#5b83d6', '#f0bd62', '#a06cc8'][i % 4]; c.beginPath(); c.arc(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r * .8 + b.u * b.u * 16, 3.2 * (1 - b.u * .5), 0, 7); c.fill(); } c.globalAlpha = 1; return true; });
-    c.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { const x = ((this.t * (7 + i * 3) + i * this.w * .4) % (this.w + 320)) - 160, y = 24 + i * 34; c.globalAlpha = this.night ? .22 : .5; for (const [dx, dy, r] of [[0, 0, 20], [24, -8, 25], [52, 0, 19], [26, 6, 22]]) { c.beginPath(); c.ellipse(x + dx, y + dy, r, r * .62, 0, 0, 7); c.fill(); } } c.globalAlpha = 1; c.restore();
+      if (f.u < 1) { const [a, b] = at(f.u); this.parcel(c, a, b, .95 * Math.max(.8, this.k), Math.sin(f.u * 9) * .3); return true; } this.bursts.push({ x: tx, y: ty, u: 0 }); if (f.big) for (let i = 0; i < 4; i++) this.bursts.push({ x: tx + (Math.random() - .5) * 130, y: ty - 40 - Math.random() * 90, u: -i * .3, big: 1 }); return false; });
+    this.bursts = this.bursts.filter(b => { b.u += dt / .8; if (b.u >= 1) return false; if (b.u < 0) return true; const many = b.big ? 22 : 12; for (let i = 0; i < many; i++) { const a = i / many * 6.283, r = (b.big ? 62 : 34) * (1 - (1 - b.u) ** 3); c.globalAlpha = 1 - b.u; c.fillStyle = ['#2f8f6b', '#5b83d6', '#f0bd62', '#a06cc8'][i % 4]; c.beginPath(); c.arc(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r * .8 + b.u * b.u * 16, 3.2 * (1 - b.u * .5), 0, 7); c.fill(); } c.globalAlpha = 1; return true; });
+    c.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { const x = ((this.t * (7 + i * 3) + i * this.w * .4) % (this.w + 320)) - 160, y = 24 + i * 34; c.globalAlpha = this.night ? .22 : .5; for (const [dx, dy, r] of [[0, 0, 20], [24, -8, 25], [52, 0, 19], [26, 6, 22]]) { c.beginPath(); c.ellipse(x + dx, y + dy, r, r * .62, 0, 0, 7); c.fill(); } } c.globalAlpha = 1; this.air(c, dt); c.restore();
+  }
+
+  // A balloon, a few birds, and rain when it is switched on.
+  air(c) {
+    const W = this.w, H = this.h, x = ((this.t * 9 + W * .75) % (W + 260)) - 130, y = 66 + Math.sin(this.t * .5) * 12, s = Math.max(.75, this.k);
+    if (this.mode !== 'rain') {
+      c.save(); c.translate(x, y); c.scale(s, s); const cols = ['#e2675c', '#fbead4', '#5b83d6', '#fbead4', '#2f8f6b']; for (let i = 0; i < 5; i++) { const a = 30 * (1 - i * .4), b = 30 * (1 - (i + 1) * .4); c.fillStyle = cols[i]; c.beginPath(); c.moveTo(0, -32); c.bezierCurveTo(a * 1.25, -32, a * 1.25, 6, a * .28, 24); c.lineTo(b * .28, 24); c.bezierCurveTo(b * 1.25, 6, b * 1.25, -32, 0, -32); c.fill(); }
+      c.strokeStyle = '#8a6a45'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-7, 24); c.lineTo(-5, 34); c.moveTo(7, 24); c.lineTo(5, 34); c.stroke(); this.parcel(c, 0, 40, .62); c.restore();
+      if (!this.night) { c.strokeStyle = '#4d5d57'; c.lineWidth = 1.8; c.lineCap = 'round'; for (let i = 0; i < 5; i++) { const bx = W + 60 - ((this.t * 34 + i * 26) % (W + 240)), by = 44 + Math.abs(i - 2) * 13 + Math.sin(this.t + i) * 5, f = 4 + Math.sin(this.t * 9 + i) * 3; c.beginPath(); c.moveTo(bx - 8, by - f); c.quadraticCurveTo(bx - 3, by - f - 1, bx, by); c.quadraticCurveTo(bx + 3, by - f - 1, bx + 8, by - f); c.stroke(); } }
+      return;
+    }
+    c.fillStyle = '#5b708f3d'; c.fillRect(-40, -40, W + 80, H + 80); c.strokeStyle = '#f2f7fcc9'; c.lineWidth = 1.5; c.lineCap = 'round'; c.beginPath();
+    for (let i = 0; i < W / 7; i++) { const u = (this.t * (1.5 + (i % 5) * .12) + City.hash(i, 3)) % 1, rx = City.hash(i, 9) * (W + 80) - u * 34, ry = u * (H + 60) - 30; c.moveTo(rx, ry); c.lineTo(rx - 3, ry + 13); } c.stroke();
+    c.strokeStyle = '#ffffffa8'; c.lineWidth = 1; for (let i = 0; i < W / 22; i++) { const u = (this.t * 1.3 + City.hash(i, 21)) % 1, n = Math.floor(this.t * 1.3 + City.hash(i, 21)); c.globalAlpha = 1 - u; c.beginPath(); c.ellipse(City.hash(i, n) * W, City.hash(n, i + 5) * H, 9 * u, 4.500 * u, 0, 0, 7); c.stroke(); } c.globalAlpha = 1;
   }
 }
 City.kinds = {

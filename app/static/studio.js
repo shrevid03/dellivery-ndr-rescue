@@ -48,6 +48,7 @@ function step() {
     $('pl-log').append(el('li', {}, i, el('div', {}, el('b', { textContent: story(s.ev) }), el('p', { textContent: why })))); $('pl-log').scrollTop = 1e6;
   }
   if (p.timer && p.steps[p.i]?.msg?.sender === 'agent') $('ph-stream').append(el('div', { className: 'dots', innerHTML: '<i></i><i></i><i></i>' }));
+  if (s.ev?.kind === 'write_done' && /"action": "(reattempt|address|prepaid)"/.test(s.ev.detail)) Fx.from(document.querySelector('#stage .phone'), 90, 640);
   $('ph-stream').scrollTop = 1e6; if (p.i >= p.steps.length) stopPlay(); buttons();
 }
 function startPlay() {
@@ -79,7 +80,7 @@ $('hundred').innerHTML = Array(100).fill(`<i>${cube}</i>`).join('');
 function simulate() {
   const v = id => Number($(id).value), n = v('s_n'), cost = v('s_cost'), now = v('s_now'), goal = v('s_goal'); $('o_n').textContent = inr(n); $('o_now').textContent = now + '%'; $('o_goal').textContent = goal + '%'; $('o_cost').textContent = '₹' + cost;
   for (const id of ['s_n', 's_now', 's_goal', 's_cost']) { const r = $(id); r.style.setProperty('--at', 100 * (r.value - r.min) / (r.max - r.min) + '%'); }
-  const bad = goal > now, stay = Math.round(bad ? now : goal), saved = bad ? 0 : Math.round(now) - stay, cells = $('hundred').children;
+  window.drawLanes?.(now, goal); const bad = goal > now, stay = Math.round(bad ? now : goal), saved = bad ? 0 : Math.round(now) - stay, cells = $('hundred').children;
   for (let i = 0; i < 100; i++) { cells[i].className = i < stay ? 'back' : i < stay + saved ? 'saved' : ''; cells[i].style.transitionDelay = (i % 20) * 12 + 'ms'; }
   $('hundredkey').replaceChildren(...[['#c4554d', `${stay} still come back`], ['#2f8f6b', `${saved} returns avoided`], ['#e3d3b6', `${100 - stay - saved} not returned`]].map(([c, t]) => { const i = el('i'); i.style.background = c; return el('li', {}, i, t); }));
   if (bad) return $('simout').replaceChildren(el('b', { textContent: 'The rate hoped for is higher than today’s rate, so nothing is saved.' }));
@@ -94,7 +95,7 @@ onPage.impact = simulate; simulate();
 
 onPage.trust = async () => {
   let h = null, m = null; try { [h, m] = await Promise.all([fetch('/healthz').then(r => r.json()), live('metrics')]); } catch { /* shown as not answering */ }
-  const p = h?.poll || {}, ok = ['#dcefe4', '#0f5a45'], warn = ['#fbead4', '#8f4f0c'], info = ['#e5edfb', '#365da8'];
+  window.drawBridge?.(h, m); const p = h?.poll || {}, ok = ['#dcefe4', '#0f5a45'], warn = ['#fbead4', '#8f4f0c'], info = ['#e5edfb', '#365da8'];
   const cards = [['tower', 'App', h ? 'Answering' : 'Not answering', 'This page asked it just now', h ? ok : warn, 1], ['trust', 'TMS sandbox', p.last_poll_error ? 'Not answering' : p.last_poll_ok ? 'Answering' : 'First read under way', p.last_poll_error ? 'The app keeps retrying, and customers hear “still being saved”' : p.last_poll_ok ? `Last full read ${when(p.last_poll_ok)}` : 'It reads 50 failures per page, within 30 calls a minute', p.last_poll_error ? warn : ok, 1],
     ['wait', 'Writes waiting', m ? inr(m.pending_writes) : '–', 'Stored here until the TMS confirms them', m?.pending_writes ? warn : ok], ['user', 'Model', h?.model === 'none' || !h ? 'Off, rules only' : h.model, h?.model && h.model !== 'none' ? `Only asked when the rules are unsure. Last call: ${h.model_last_call}` : 'The app works without one', info]];
   const key = JSON.stringify(cards); if ($('health').dataset.k === key) return; $('health').dataset.k = key;

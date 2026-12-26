@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 
+from app import texts
 from tests.test_api import start, web  # noqa: F401
 
 STATIC = Path(__file__).resolve().parents[1] / "app/static"
@@ -19,7 +20,7 @@ def test_every_file_the_pages_ask_for_is_there(web):  # noqa: F811
 
 
 def test_every_element_a_script_looks_up_exists():
-    html, scripts = (STATIC / "console.html").read_text(encoding="utf-8"), "".join((STATIC / f).read_text(encoding="utf-8") for f in ("console.js", "studio.js"))
+    html, scripts = (STATIC / "console.html").read_text(encoding="utf-8"), "".join((STATIC / f).read_text(encoding="utf-8") for f in ("console.js", "studio.js", "shows.js"))
     made = set(re.findall(r"id: '([\w-]+)'", scripts)) | set(re.findall(r'id="([\w-]+)"', scripts))
     wanted = set(re.findall(r"\$\('([\w-]+)'\)", scripts)) - made
     assert not {x for x in wanted if f'id="{x}"' not in html and not re.match(r"(v|l|c|n|tr|p)-", x)}
@@ -40,3 +41,11 @@ def test_examples_give_nothing_away_and_never_promise_early():
     assert saving["conversation"]["status"] == "saving" and "booked" not in saving["messages"][-1]["text"]
     stop = EXAMPLES["chats"]["stop"]
     assert [m["sender"] for m in stop["messages"]][-2:] == ["customer", "agent"]
+
+
+def test_confetti_only_for_a_delivery_that_was_saved():
+    chat = (STATIC / "chat.html").read_text(encoding="utf-8")
+    good = re.compile(re.search(r"const GOOD=/(.+)/;", chat)[1])
+    for key, says in texts.T.items():
+        for text in says.values() if isinstance(says, dict) else []:
+            assert bool(good.search(text)) == (key in ("d_reattempt", "d_address", "d_prepaid")), (key, text)

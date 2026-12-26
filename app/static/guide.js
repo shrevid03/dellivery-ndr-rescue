@@ -17,11 +17,12 @@
 
   let at = -1, box, spot, last = null, voice = store.get('voice') !== '0', speakId = 0;
   const canTalk = 'speechSynthesis' in window;
+  window.pip = { canTalk, on: () => voice, toggle: () => { voice = !voice; store.set('voice', voice ? 1 : 0); }, speak: (...a) => speak(...a), hush: () => hush() };
   function hush() { speakId++; if (canTalk) speechSynthesis.cancel(); document.body.classList.remove('talking'); }
-  function speak(text) {
-    hush(); if (!canTalk || !voice) { document.body.classList.add('talking'); const me = speakId; setTimeout(() => me === speakId && document.body.classList.remove('talking'), Math.min(4500, text.length * 24)); return; }
+  function speak(text, done) {
+    hush(); if (!canTalk || !voice) { document.body.classList.add('talking'); const me = speakId; setTimeout(() => { if (me === speakId) { document.body.classList.remove('talking'); done?.(); } }, Math.min(4500, text.length * 24)); return; }
     const me = speakId, u = new SpeechSynthesisUtterance(text.replace('₹150 to ₹200', '150 to 200 rupees')), all = speechSynthesis.getVoices(); u.voice = all.find(v => /en[-_]IN/i.test(v.lang)) || all.find(v => /^en/i.test(v.lang)) || null; u.lang = u.voice?.lang || 'en-IN'; u.rate = 1.02; u.pitch = 1.15;
-    u.onstart = () => me === speakId && document.body.classList.add('talking'); u.onend = u.onerror = () => me === speakId && document.body.classList.remove('talking'); speechSynthesis.speak(u);
+    u.onstart = () => me === speakId && document.body.classList.add('talking'); u.onend = u.onerror = () => { if (me === speakId) { document.body.classList.remove('talking'); done?.(); } }; speechSynthesis.speak(u);
   }
   function start(e) {
     if (at >= 0) return; last = e?.currentTarget || document.activeElement; $('invite').hidden = true; $('buddy').hidden = true; store.set('met', 1); window.touring = true; document.body.classList.add('touring'); $('toast').hidden = true;
@@ -53,8 +54,8 @@
   function end() { at = -1; window.touring = false; document.body.classList.remove('touring'); hush(); spot.remove(); box.remove(); $('buddy').hidden = false; last?.focus?.({ preventScroll: true }); }
   addEventListener('keydown', e => { if (at < 0 || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.key === 'Escape') end(); if (e.key === 'ArrowRight' && at < STEPS.length - 1) show(at + 1); if (e.key === 'ArrowLeft') show(at - 1); });
   addEventListener('pagehide', hush);
-  document.querySelectorAll('[data-tour]').forEach(b => b.onclick = start); $('buddy').onclick = start; window.startTour = start;
+  document.querySelectorAll('[data-tour]').forEach(b => b.onclick = start); $('buddy').onclick = start; window.startTour = start; window.endTour = end;
   $('nothanks').onclick = () => { $('invite').hidden = true; store.set('met', 1); };
-  if (!store.get('met') && location.hash.slice(1) !== 'tour') $('invite').hidden = false;
+  if (!store.get('met') && !/^#(tour|story)$/.test(FIRST)) $('invite').hidden = false;
 })();
 route(); loadPatterns(); setInterval(loadPatterns, 60000); setInterval(() => { if (!document.hidden && !$('login').open) refresh(); }, 5000);

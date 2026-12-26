@@ -101,3 +101,16 @@ dialog{border:1px solid var(--line);border-radius:20px;background:var(--card);co
 .touring .log{display:none}.touring .phone:not(.live){height:clamp(290px,calc(100dvh - 400px),500px)}.touring[data-page=play] .stage .foot{display:none}
 @media(max-width:1080px){[data-page=inbox] .buddy,[data-page=play] .buddy{display:none}}@media(max-width:720px){.touring .track{display:none}.touring .phone:not(.live){height:max(250px,calc(100dvh - 420px));scroll-margin-top:12px}.touring main{padding-bottom:62vh}#toast{bottom:88px;width:max-content}}
 #pwerr{color:#a13b34;font-size:14px;margin:0}
+/* moving pictures */
+.skyctl{position:absolute;right:14px;top:14px;display:flex;gap:6px;z-index:2}.skyctl button{width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:14px;background:#fffefbea}.skyctl button[aria-pressed=true]{background:var(--accent);color:#fff}.skyctl svg{width:21px;display:block}
+.top{position:relative}.zip{position:absolute;left:0;bottom:-3px;width:44px;opacity:0;pointer-events:none;z-index:3}.zip svg{display:block;width:100%}
+.flowroad{margin-bottom:16px}#lanes{display:block;width:100%;height:232px}
+.bridgecard{margin-bottom:16px}.bridgepic{border-radius:18px;overflow:hidden;height:clamp(210px,27vw,310px)}.bridgepic svg{display:block;width:100%;height:100%}
+.b-dark,.b-storm{opacity:0;transition:opacity .9s}.up .b-dark{opacity:.92}.up .b-storm{opacity:1}.b-sun{transition:transform 1s var(--glide)}.up .b-sun{transform:translateY(160px)}.b-leaf{transition:transform 1.3s var(--glide)}.up .b-leaf{transform:rotate(-58deg)}.b-lamp{fill:#7ce0a8;transition:fill .5s}.up .b-lamp{fill:#ff8a7a;animation:beat 1s infinite}@keyframes beat{50%{opacity:.45}}
+.b-van{animation:cross 9.6s linear infinite}@keyframes cross{from{transform:translate(-60px,192px)}to{transform:translate(1260px,192px)}}#b-go{transition:opacity .4s}.up #b-go{opacity:0}.b-wait{animation:queuein .7s var(--glide) both}@keyframes queuein{from{transform:translateX(-460px)}}
+.b-wave{animation:wave 4s linear infinite}.b-wave.two{animation-duration:6s;animation-direction:reverse}@keyframes wave{to{transform:translateX(120px)}}.b-boat{transform:translate(600px,252px);animation:boat 7s ease-in-out infinite alternate}@keyframes boat{from{transform:translate(530px,252px) rotate(-4deg)}to{transform:translate(670px,252px) rotate(4deg)}}.bridgepic:not(.up) .bolt{animation:none;opacity:0}
+.still .b-van{transform:translate(300px,192px)}.still .b-van+.b-van{transform:translate(600px,192px)}.still .b-van+.b-van+.b-van{transform:translate(960px,192px)}
+.mapbike{position:absolute;left:50%;top:0;width:66px;margin-left:-34px;z-index:2;transition:top .25s ease-out;pointer-events:none}.mapbike svg{display:block;transform:rotate(90deg)}.road .num{transition:background .3s}.road .num.passed{background:var(--accent)}
+nav a:hover i svg{animation:wig .5s ease-in-out}@keyframes wig{30%{transform:rotate(-12deg) scale(1.12)}65%{transform:rotate(9deg)}}
+@media(max-width:720px){.bridgepic{height:158px}.buddy{width:62px;height:70px;right:8px}.skyctl{top:auto;bottom:96px;right:10px}}
+.cardhead.spread>div:first-child{flex:1 1 280px;min-width:0}

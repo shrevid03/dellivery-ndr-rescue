@@ -29,7 +29,7 @@ form input{flex:1;border-radius:22px;padding:8px 16px}form button{border-radius:
 <section id="call" role="dialog" aria-label="Voice call" hidden><div class="caller" data-art="pip"></div><h2>Dellivery is calling</h2><p id="said">About your delivery</p>
 <div class="btns"><button id="decline" class="end">Decline</button><button id="answer" class="main">Answer</button></div>
 <small id="hint" style="color:var(--soft)"></small></section>
-<script src="/static/art.js?v=4"></script>
+<script src="/static/art.js?v=4"></script><script src="/static/fx.js?v=4"></script>
 <script>
 const token=location.pathname.split('/').pop(),stream=document.getElementById('stream'),input=document.getElementById('text'),btn=document.querySelector('form button');
 let shown='',lang='en',inCall=false,ear=null;
@@ -56,6 +56,8 @@ async function talk(){
     const at=x.messages.findLastIndex(m=>m.sender==='customer'),reply=x.messages.slice(at+1).map(m=>m.text).join(' ');draw(x);
     if(reply)await speak(reply);if(x.closed)return hangUp('end')}}
 
+// The first words of the fixed texts that say a booking, an address or a prepaid switch is saved. A return starts with "Done" too, so it is left out.
+const GOOD=/^(Done\. Your (delivery is booked|address is updated|order is now)|Ho gaya\. (Aapki delivery|Address update|Order ab)|हो गया। (आपकी डिलीवरी|आपका पता|ऑर्डर अब)|முடிந்தது\. (உங்கள் டெலிவரி|உங்கள் முகவரி|ஆர்டர் இப்போது))/;
 const clock=s=>new Date(s*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
 function note(t){const n=document.createElement('div');n.className='note';n.textContent=t;return n}
 let offered='',drawn=0;
@@ -69,6 +71,7 @@ function draw(d){
   const key=d.messages.length+'|'+d.closed;if(key===shown)return;shown=key;const before=drawn;drawn=d.messages.length;
   stream.replaceChildren(...d.messages.map((m,i)=>{const b=document.createElement('div');b.className='bubble '+m.sender+(i>=before&&!(m.sender==='customer'&&before)?' new':'');b.textContent=m.text;const t=document.createElement('time');t.textContent=(m.sender==='ops'?'Team, ':'')+clock(m.created_at);b.append(t);return b}));
   if(d.closed)stream.append(note('You have opted out. No more messages will be sent.'));
+  if(before&&d.messages.slice(before).some(m=>m.sender==='agent'&&GOOD.test(m.text)))Fx.from(stream,110,680);
   stream.scrollTop=stream.scrollHeight;
 }
 async function load(){try{const r=await fetch('/api/chat/'+token);if(!r.ok)throw 0;draw(await r.json())}catch{if(!shown)document.getElementById('sub').textContent='This chat link does not work'}}

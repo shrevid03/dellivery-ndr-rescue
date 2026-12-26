@@ -5,7 +5,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 29 9v14L16 30 3 23V9z' fill='%23d9a261'/%3E%3Cpath d='M16 3 29 9l-13 6L3 9z' fill='%23efc88f'/%3E%3Cpath d='M16 15v15l13-7V9z' fill='%23166751'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/static/base.css?v=4"><link rel="stylesheet" href="/static/studio.css?v=4">
+<link rel="stylesheet" href="/static/base.css?v=4"><link rel="stylesheet" href="/static/studio.css?v=4"><link rel="stylesheet" href="/static/story.css?v=4">
 </head><body>
 <a class="skip" href="#main">Skip to the page</a>
 <div class="app">
@@ -22,7 +22,7 @@
   <div class="helper"><div class="helper-pip" data-art="pip"></div><b>New here?</b><p>Pip shows you round in two minutes.</p><button class="main" data-tour>Start the tour</button></div>
 </aside>
 <div class="body">
-<header class="top"><h1 id="title">Control tower</h1><span id="poll" class="poll"></span>
+<header class="top"><i class="zip" id="zip" aria-hidden="true" data-art="zip"></i><h1 id="title">Control tower</h1><span id="poll" class="poll"></span>
   <select id="source" aria-label="Which chats"><option value="">All chats</option><option value="live">Live NDRs</option><option value="demo">Demo customers</option><option value="eval">Test runs</option><option value="example">Recorded examples</option></select>
   <button id="demo">Play demo customers</button>
   <button id="motion" class="round" aria-pressed="false" title="Stop the animations" aria-label="Stop the animations"><i data-art="icon.motion"></i></button></header>
@@ -34,7 +34,8 @@
     <canvas id="city" role="img" aria-label="A town where each pin is one failed delivery, coloured by its status. The same chats are listed in the rescue inbox."></canvas>
     <div class="citytip" id="citytip" hidden></div>
     <div class="herotext"><h2>Every failed delivery gets a second chance</h2><p id="herostat">Looking for chats</p>
-      <div class="herobtns"><button class="main" data-tour>Take the guided tour</button><button data-go="inbox">Open the inbox</button></div></div>
+      <div class="herobtns"><button class="main" data-story>Watch the story</button><button data-tour>Take the guided tour</button></div></div>
+    <div class="skyctl" id="skyctl" role="group" aria-label="Weather in the town"><button data-sky="day" title="Daytime" aria-label="Daytime"><i data-art="icon.sun"></i></button><button data-sky="night" title="Night" aria-label="Night"><i data-art="icon.moon"></i></button><button data-sky="rain" title="Rain" aria-label="Rain"><i data-art="icon.rain"></i></button></div>
     <ul class="legend citylegend" id="citylegend"></ul>
   </div>
   <div class="kpis" id="numbers" aria-label="Results"></div>
@@ -79,6 +80,7 @@
 </section>
 
 <section class="page" id="p-impact" data-title="Impact simulator" hidden>
+  <section class="card flowroad"><div class="cardhead"><h2>The road home, and the road back</h2><p>A drawing of the two rates below. Green vans reach a home, red vans come back.</p></div><canvas id="lanes" role="img" aria-label="Two roads of vans, one with today’s return rate and one with the rate hoped for"></canvas></section>
   <div class="grid impact"><section class="card"><div class="cardhead"><h2>Move the assumptions</h2><p>Every number here is an assumption you can change. None of it is a result from this app.</p></div>
       <label class="slide"><span>Shipments<output id="o_n"></output></span><input id="s_n" type="range" min="500" max="50000" step="500" value="2000"></label>
       <label class="slide"><span>Return rate today<output id="o_now"></output></span><input id="s_now" type="range" min="0" max="60" step="0.5" value="31"></label>
@@ -93,6 +95,7 @@
 </section>
 
 <section class="page" id="p-trust" data-title="Reliability center" hidden>
+  <section class="card bridgecard" id="bridge"><div class="cardhead spread"><div><h2 id="br-title">The bridge to the TMS</h2><p id="br-text" aria-live="polite">Asking the app</p></div><div class="controls"><button class="main" id="br-now">Right now</button><button id="br-out">Show an outage</button></div></div><div class="bridgepic" id="bridgepic"></div></section>
   <div class="health" id="health"></div>
   <section class="card" id="lost"><div class="cardhead spread"><div><h2>When the TMS saves a booking but its reply gets lost</h2><p>An illustration of how the app avoids sending the courier twice</p></div>
       <div class="controls"><button class="main" id="lost-key">With the key</button><button id="lost-nokey">Without a key</button></div></div>
@@ -111,8 +114,8 @@
 </main></div></div>
 
 <button class="buddy" id="buddy" aria-label="Pip, the guide. Start the tour"><span data-art="pip"></span></button>
-<div class="invite" id="invite" hidden><b>Hi, I’m Pip. First time here?</b><p>I can show you the whole app in about two minutes.</p><div><button class="main" data-tour>Show me round</button><button id="nothanks">Not now</button></div></div>
+<div class="invite" id="invite" hidden><b>Hi, I’m Pip. First time here?</b><p>Watch my story in one minute, or let me show you the whole app.</p><div><button class="main" data-story>Watch the story</button><button data-tour>Show me round</button><button id="nothanks">Not now</button></div></div>
 <div id="toast" role="status" hidden></div>
 <dialog id="login"><form method="dialog" id="loginform" class="form"><b>Sign in to the console</b><input type="password" id="pw" aria-label="Password" placeholder="Password" autocomplete="current-password"><p id="pwerr" role="alert" hidden></p><button class="main">Sign in</button></form></dialog>
-<script src="/static/art.js?v=4"></script><script src="/static/city.js?v=4"></script><script src="/static/console.js?v=4"></script><script src="/static/studio.js?v=4"></script><script src="/static/guide.js?v=4"></script>
+<script src="/static/art.js?v=4"></script><script src="/static/fx.js?v=4"></script><script src="/static/city.js?v=4"></script><script src="/static/console.js?v=4"></script><script src="/static/studio.js?v=4"></script><script src="/static/shows.js?v=4"></script><script src="/static/story.js?v=4"></script><script src="/static/guide.js?v=4"></script>
 </body></html>

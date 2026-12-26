@@ -152,7 +152,8 @@ async function loadMetrics() { metrics = await api('metrics' + (isExample() ? ''
 async function loadTower() {
   const { conversations: all } = await api('conversations?limit=300' + (isExample() ? '' : '&source=' + $('source').value)), saving = all.filter(c => c.status === 'saving').length;
   drawFlow(all); drawReasons(); drawOutcomes(saving); drawPatterns();
-  city.set(all.map(c => ({ id: c.id, kind: kindOf(c), label: `${c.name || c.awb}, ${REASON[c.reason] || c.reason}: ${tag(c).textContent.toLowerCase()}` })));
+  const won = city.set(all.map(c => ({ id: c.id, kind: kindOf(c), label: `${c.name || c.awb}, ${REASON[c.reason] || c.reason}: ${tag(c).textContent.toLowerCase()}` })));
+  if (won?.length && !document.hidden) toast(won.length === 1 ? `${all.find(c => c.id === won[0]).name || 'A customer'} is rescued: ${tag(all.find(c => c.id === won[0])).textContent.toLowerCase()}` : `${won.length} more customers are rescued`);
   $('herostat').textContent = metrics.contacted ? `${metrics.rescued} of ${metrics.contacted} contacted customers rescued so far. Each pin is one of them. Pick a pin to read the chat.` : 'Pins appear here as soon as the first customers are contacted.';
   const need = all.filter(c => kindOf(c) === 'attention').slice(0, 4), key = JSON.stringify(need);
   if ($('queue').dataset.k !== key) { $('queue').dataset.k = key; $('queue').replaceChildren(...(need.length ? need.map(rowView) : [el('div', { className: 'empty' }, art(Art.scene.person, 'div'), el('b', { textContent: 'Nobody is waiting' }), el('p', { textContent: 'Chats that need a person show up here.' }))])); }
@@ -236,8 +237,9 @@ function go(name, arg = '', status, reason) {
   if (status !== undefined || reason !== undefined) { for (const k of ['q', 'lang', 'brand']) $(k).value = ''; $('status').value = status || ''; $('reason').value = reason || ''; }
   const h = '#' + name + (arg ? '/' + arg : ''); if (location.hash !== h) location.hash = h; else route();
 }
+const FIRST = location.hash;
 function route() {
-  const [name, arg] = location.hash.slice(1).split('/'), want = PAGES.includes(name) ? name : 'tower'; if (name === 'tour') { history.replaceState(null, '', '#tower'); setTimeout(() => window.startTour?.(), 700); }
+  const [name, arg] = location.hash.slice(1).split('/'), want = PAGES.includes(name) ? name : 'tower'; if (name === 'tour') { history.replaceState(null, '', '#tower'); setTimeout(() => window.startTour?.(), 700); } if (name === 'story') { history.replaceState(null, '', '#tower'); setTimeout(() => window.playStory?.(), 300); }
   if (want !== page) { page = document.body.dataset.page = want; for (const p of PAGES) $('p-' + p).hidden = p !== want; document.querySelectorAll('nav a').forEach(a => a.dataset.page === want ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('title').textContent = $('p-' + want).dataset.title; document.title = $('title').textContent + ', Rescue Studio'; $('main').scrollTop = 0; refresh(); }
   if (want === 'inbox' && arg && arg !== current) openChat(arg).catch(() => {}); onPage[want]?.(arg);
 }
