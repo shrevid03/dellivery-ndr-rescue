@@ -221,29 +221,33 @@ One container, one process: the rate limiter and chat locks live in memory. On R
 
 ## AI usage log
 
-**In short:** Claude Code, an AI coding tool, wrote the code, tests, documents and drawings in this repo, and proposed most of the design. Shreya set the direction, supplied reviews and a design prototype, tried the live app, and approved each release on 26 December. Every commit names Claude as co-author.
+I developed Rescue Studio using an AI-assisted engineering workflow, primarily involving Claude Code and ChatGPT. I directed the feature scope, architectural trade-offs, user experience, iterative reviews, model and hosting choices, and release decisions.
 
-| When | What shreya did | What Claude Code did |
+Claude Code generated the implementation, tests, documentation and illustrations. ChatGPT provided additional code reviews, architectural recommendations and a UI prototype. Findings from these reviews informed subsequent implementation and validation passes.
+
+AI-generated outputs were challenged through regression tests, adversarial scenarios, browser testing, real TMS sandbox checks and hands-on testing of the live application.
+
+**Log by date.** Every commit also names Claude as co-author.
+
+| When | What I did | What the AI tools did |
 |---|---|---|
-| 22 Dec | Brought the brief and the pilot pack. Suggested the digital twin, red teaming and the voice agent, and agreed to leave graph neural networks out | Wrote the discovery note, TMS client, agent, console, tests, red-team chats and twin |
-| 23 to 25 Dec | Chose free hosting over a paid plan, and Gemini as the backup model. Created its key and put it on the host. Asked for a second version | Created the repo, matched the client to the real sandbox, deployed, and wrote 266 new test chats and the reading by meaning |
-| 26 Dec, midday | Supplied a written code review, with ideas for a priority score and an impact simulator | Checked each point against the code, fixed the real bugs and built both ideas |
-| 26 Dec, afternoon | Supplied an HTML prototype of a new console, and asked for more animation, more graphics and a guide for judges. Supplied two more written reviews | Built the new console, private test chats, transaction inspector and separate read and write health |
-| 26 Dec, evening | Answered the voice call out loud, reported that Claude's first steps for it did not work, and asked if judges would know about it | Added the one-click call, wrote ARCHITECTURE.md and drafted this log |
-
-**TO CONFIRM BEFORE THIS GOES ON MAIN:** _shreya, which tool, if any, wrote the prototype and the three reviews?_
+| 22 Dec | Brought the brief and the pilot pack. Suggested the digital twin, red teaming and the voice agent, and agreed to leave graph neural networks out | Claude Code proposed the design and wrote the discovery note, TMS client, agent, console, tests, red-team chats and twin |
+| 23 to 25 Dec | Chose free hosting over a paid plan, and Gemini as the backup model. Created its key and put it on the host. Asked for a second version | Claude Code created the repo, matched the client to the real sandbox, deployed, and wrote 266 new test chats and the reading by meaning |
+| 26 Dec, midday | Had ChatGPT review the code, and passed its findings to Claude Code | ChatGPT found bugs and suggested a priority score and an impact simulator. Claude Code checked each point against the code, fixed the real bugs and built both ideas |
+| 26 Dec, afternoon | Asked for a new console with more animation, more graphics and a guide for judges. Ran two more reviews | ChatGPT made an HTML prototype and wrote the two reviews. Claude Code built the new console, private test chats, transaction inspector and separate read and write health |
+| 26 Dec, evening | Answered the voice call out loud, reported that Claude's first steps for it did not work, and asked if judges would know about it | Claude Code added the one-click call, wrote ARCHITECTURE.md and drafted the tables in this log |
 
 **What the AI got wrong, and how it came to light**
 
 | Mistake | Found by |
 |---|---|
-| STOP in one chat did not stop the customer's other open chats | The first review shreya supplied |
-| A booking that was still being saved was called "already booked" | The first review shreya supplied |
-| The impact simulator did not show a loss when the hoped-for rate was above today's | A later review shreya supplied |
-| A Hindi message asking for delivery tomorrow morning was read as "already received" | Claude, testing the live app |
-| 7 of the 8 buttons on the Judge's map could not be clicked on a laptop, after Claude had reported that the pages worked | Claude, in a later browser check |
+| STOP in one chat did not stop the customer's other open chats | The first ChatGPT review |
+| A booking that was still being saved was called "already booked" | The first ChatGPT review |
+| The impact simulator did not show a loss when the hoped-for rate was above today's | A later ChatGPT review |
+| A Hindi message asking for delivery tomorrow morning was read as "already received" | Claude Code, testing the live app |
+| 7 of the 8 buttons on the Judge's map could not be clicked on a laptop, after Claude Code had reported that the pages worked | Claude Code, in a later browser check |
 
-**How far to trust the tests:** Claude wrote both the code and its tests, so passing tests are not independent proof. The results against the real TMS sandbox are the stronger evidence.
+**How far to trust the tests:** Claude Code wrote both the code and its tests, so passing tests are not independent proof. The results against the real TMS sandbox are the stronger evidence.
 
 **AI inside the app:** Gemini is optional. It only picks a label for masked text that the rules cannot read. It never writes a message to a customer and never changes the TMS. See [Safety](#safety).
 
