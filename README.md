@@ -67,7 +67,8 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
-| Unit, API and chat tests | `python -m pytest` | 825 pass on SQLite. An earlier 651 of them also passed on Postgres |
+| Unit, API and chat tests | `python -m pytest` | 867 pass on SQLite. An earlier 651 of them also passed on Postgres |
+| Browser tests: the tour, town pins, sources, takeover, a recorded scenario, the simulator, health, the inspector, practice chats, phone layout | `pip install -r requirements-browser.txt && playwright install chromium && python -m pytest browser_tests` | 20 pass in Chrome |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |
@@ -101,15 +102,19 @@ The rescue rate only reflects how often we assumed customers would answer (`BEHA
 | Page | What it is for |
 |---|---|
 | **Control tower** | A town with pins for contacted customers, the results, and where everyone is now. Drag and zoom the town, or pick **Fly over** to visit the chats one by one. **Daily view** drops the pictures and puts the work queue first |
-| **Rescue inbox** | Every chat, filters, the desk brief, takeover, replies and TMS writes |
-| **Agent playground** | Eight recorded chats played step by step with the reason for each step, or a real chat as the customer |
+| **Rescue inbox** | Every chat, filters, the desk brief, takeover, replies and TMS writes. The **transaction inspector** shows each write: the customer's yes, the request with personal details hidden, its key, every round of sending, and a check against the TMS record |
+| **Agent playground** | Eight recorded chats played step by step with the reason for each step. **Be the customer** opens a private chat with the real agent, where you pick the failure reason, the language and how the TMS misbehaves |
 | **Impact simulator** | What fewer returns could be worth, from assumptions you can change |
-| **Reliability center** | Live state of the app and the TMS, and how a lost reply does not become a second booking |
+| **Reliability center** | Live state of the app, TMS reads, TMS writes and the retry queue, each on its own, and how a lost reply does not become a second booking |
 | **Judge's map** | What the client asked for, and where to see each part |
 
 **Watch the story** plays a one-minute drawn film of one parcel, from a missed delivery to the second try. `/#story` opens it directly. It is an illustration, not a recording of the app. Its music and sounds are made in the browser and play only if the viewer picks sound. Pip, the parcel, then gives a spoken or silent tour of about two minutes. The button at the top right stops all animation, and the app starts still for people whose device asks for less motion.
 
 **Recorded examples.** When there are no live chats, for example while the TMS sandbox is down, the console shows recorded ones and says so on every page. The customers, their messages and the times are made up. The replies, steps and scores come from the real agent, run against the stand-in TMS by `scripts/record_examples.py`. Nothing done to an example reaches the TMS, and live chats take over when they arrive.
+
+**Practice chats.** Each one gets its own in-memory database and its own stand-in TMS (`app/practice.py`). It holds no TMS key, makes no network call to the TMS, and does not count in any number on the console. The faults on offer are failed writes, a full outage, a saved write whose reply is lost, and an answer of your own. A chat ends after 40 messages, after half an hour of silence, or on a restart. A reply that the rules cannot read still goes to the model, if one is set up, so all practice chats together share a limit.
+
+**TMS health.** Reads and writes are judged by the last real calls, so reads can show as working while writes fail. Nothing tried since the app started shows as "Not tried yet", and a last success more than 30 minutes ago as "No recent calls". Neither counts as healthy. `/healthz` returns the same under `tms`.
 
 There is no build step and no script from another site. The pictures are drawn in code, in `art.js`, `city.js`, `story.js` and `shows.js`, and the sounds in `sound.js`, under `app/static`. Only the heading font comes from Google Fonts, on the console and not on the customer chat.
 
@@ -136,7 +141,7 @@ The points are our judgement, not learned from data, because the sandbox does no
 
 ### Impact simulator
 
-This console page works out fewer returns × cost of a return from four numbers you can change. It starts at 2,000 shipments, 31% returned today, 24% hoped for and ₹175 a return, which gives 140 fewer returns and ₹24,500. **These are assumptions, not results.** The figure is gross: it leaves out messages, hosting and desk time.
+This console page works out fewer returns × cost of a return from four numbers you can change. It starts at 2,000 shipments, 31% returned today, 24% hoped for and ₹175 a return, which gives 140 fewer returns and ₹24,500. A hoped-for rate above today's shows the extra returns and the loss. **These are assumptions, not results.** The figure is gross: it leaves out messages, hosting and desk time.
 
 ## Safety
 
@@ -170,6 +175,6 @@ The public demo leaves these out on purpose, so that anyone can open it:
 - **Sign-in.** `CONSOLE_PASSWORD` puts one shared password on the console. A rollout needs a login per person, roles, and a log of who did what.
 - **Separation between brands.** Each TMS key's data is kept apart, but the console shows everything to everyone.
 - **Data protection.** The database holds phone numbers and addresses. It needs encryption, a deletion schedule and secrets kept outside it.
-- **A lasting database.** Set `DATABASE_URL` to a Postgres. Tests run on Postgres on every push.
+- **A lasting database.** The code already supports it: set `DATABASE_URL` to a Postgres. The free host has none, so the demo loses its chats, opt-outs and waiting writes on a restart. This is the first thing to change. Tests run on Postgres on every push.
 - **Volume.** `AUTO_CONTACT_LIMIT=40` keeps the demo small. Set it to 0 in a pilot, and `MAX_OPEN_CHATS` limits how many chats wait at one time.
 - **An independent test set.** Chats written and labelled by someone else, with results split by language.

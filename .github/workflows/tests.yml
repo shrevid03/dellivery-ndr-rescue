@@ -13,6 +13,15 @@ jobs:
       - run: python -m pytest -q
       - run: python -m evals.run_eval evals/red_team.jsonl --faults
       - run: python -m evals.twin
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -r requirements.txt -r requirements-browser.txt
+      - run: playwright install --with-deps chromium
+      - run: python -m pytest -q browser_tests
   postgres:
     runs-on: ubuntu-latest
     services:
