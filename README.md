@@ -67,7 +67,7 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
-| Unit, API and chat tests | `python -m pytest` | 655 pass on SQLite. 651 of them also passed on Postgres before the console redesign, which changed no backend code |
+| Unit, API and chat tests | `python -m pytest` | 825 pass on SQLite. An earlier 651 of them also passed on Postgres |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |

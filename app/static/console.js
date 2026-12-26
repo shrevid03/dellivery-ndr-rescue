@@ -153,6 +153,7 @@ async function loadTower() {
   const { conversations: all } = await api('conversations?limit=300' + (isExample() ? '' : '&source=' + $('source').value)), saving = all.filter(c => c.status === 'saving').length;
   drawFlow(all); drawReasons(); drawOutcomes(saving); drawPatterns();
   const won = city.set(all.map(c => ({ id: c.id, kind: kindOf(c), label: `${c.name || c.awb}, ${REASON[c.reason] || c.reason}: ${tag(c).textContent.toLowerCase()}` })));
+  if (won?.length && !document.hidden) Fx.from($('hero'), 70, 520);
   if (won?.length && !document.hidden) toast(won.length === 1 ? `${all.find(c => c.id === won[0]).name || 'A customer'} is rescued: ${tag(all.find(c => c.id === won[0])).textContent.toLowerCase()}` : `${won.length} more customers are rescued`);
   $('herostat').textContent = metrics.contacted ? `${metrics.rescued} of ${metrics.contacted} contacted customers rescued so far. Each pin is one of them. Pick a pin to read the chat.` : 'Pins appear here as soon as the first customers are contacted.';
   const need = all.filter(c => kindOf(c) === 'attention').slice(0, 4), key = JSON.stringify(need);
