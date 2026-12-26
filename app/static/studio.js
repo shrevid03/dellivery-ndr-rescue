@@ -80,13 +80,15 @@ $('hundred').innerHTML = Array(100).fill(`<i>${cube}</i>`).join('');
 function simulate() {
   const v = id => Number($(id).value), n = v('s_n'), cost = v('s_cost'), now = v('s_now'), goal = v('s_goal'); $('o_n').textContent = inr(n); $('o_now').textContent = now + '%'; $('o_goal').textContent = goal + '%'; $('o_cost').textContent = '₹' + cost;
   for (const id of ['s_n', 's_now', 's_goal', 's_cost']) { const r = $(id); r.style.setProperty('--at', 100 * (r.value - r.min) / (r.max - r.min) + '%'); }
-  window.drawLanes?.(now, goal); const bad = goal > now, stay = Math.round(bad ? now : goal), saved = bad ? 0 : Math.round(now) - stay, cells = $('hundred').children;
-  for (let i = 0; i < 100; i++) { cells[i].className = i < stay ? 'back' : i < stay + saved ? 'saved' : ''; cells[i].style.transitionDelay = (i % 20) * 12 + 'ms'; }
-  $('hundredkey').replaceChildren(...[['#c4554d', `${stay} still come back`], ['#2f8f6b', `${saved} returns avoided`], ['#e3d3b6', `${100 - stay - saved} not returned`]].map(([c, t]) => { const i = el('i'); i.style.background = c; return el('li', {}, i, t); }));
-  if (bad) return $('simout').replaceChildren(el('b', { textContent: 'The rate hoped for is higher than today’s rate, so nothing is saved.' }));
-  const fewer = Math.round(n * (now - goal) / 100);
-  for (const [k, rate] of [['now', now], ['goal', goal]]) { const c = Math.round(n * rate / 100); $('cb-' + k).style.width = (now ? 100 * rate / now : 0) + '%'; $('ct-' + k).textContent = `${inr(c)} returns, ₹${inr(c * cost)}`; }
-  $('simout').replaceChildren(el('strong', { textContent: `₹${inr(fewer * cost)}` }), el('b', { textContent: `gross savings from ${inr(fewer)} fewer returns` }), el('br'), el('small', { textContent: `${inr(n)} × (${now}% − ${goal}%) = ${inr(fewer)}, then × ₹${inr(cost)}` }));
+  window.drawLanes?.(now, goal); const worse = goal > now, low = Math.round(Math.min(now, goal)), gap = Math.round(Math.max(now, goal)) - low, cells = $('hundred').children, [colour, words] = worse ? ['#7d2f2a', 'more would come back'] : ['#2f8f6b', 'returns avoided'];
+  for (let i = 0; i < 100; i++) { cells[i].className = i < low ? 'back' : i < low + gap ? (worse ? 'more' : 'saved') : ''; cells[i].style.transitionDelay = (i % 20) * 12 + 'ms'; }
+  $('hundredkey').replaceChildren(...[['#c4554d', `${low} ${worse ? 'come back today' : 'still come back'}`], [colour, `${gap} ${words}`], ['#e3d3b6', `${100 - low - gap} not returned`]].map(([c, t]) => { const i = el('i'); i.style.background = c; return el('li', {}, i, t); }));
+  const top = Math.max(now, goal), change = Math.round(n * Math.abs(now - goal) / 100);
+  for (const [k, rate] of [['now', now], ['goal', goal]]) { const c = Math.round(n * rate / 100); $('cb-' + k).style.width = (top ? 100 * rate / top : 0) + '%'; $('ct-' + k).textContent = `${inr(c)} returns, ₹${inr(c * cost)}`; }
+  $('simout').classList.toggle('loss', worse);
+  if (!change) return $('simout').replaceChildren(el('strong', { textContent: '₹0' }), el('b', { textContent: 'no change, because both rates give the same number of returns' }));
+  const [hi, lo] = worse ? [goal, now] : [now, goal];
+  $('simout').replaceChildren(el('strong', { textContent: `${worse ? '−' : ''}₹${inr(change * cost)}` }), el('b', { textContent: worse ? `a loss, from ${inr(change)} more returns than today` : `gross savings from ${inr(change)} fewer returns` }), el('br'), el('small', { textContent: `${inr(n)} × (${hi}% − ${lo}%) = ${inr(change)}, then × ₹${inr(cost)}` }));
 }
 for (const k of ['s_n', 's_cost', 's_now', 's_goal']) $(k).oninput = simulate;
 onPage.impact = simulate; simulate();
