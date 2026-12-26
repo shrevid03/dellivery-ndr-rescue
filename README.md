@@ -31,6 +31,7 @@ Use Chrome with the sound on. The voice comes from your own computer, so Tamil n
 
 - **Ops console, Rescue Studio:** `/`, or `/#tour` to start with the guided tour
 - **Customer chat:** `/chat/{token}`, linked from each shipment in the console
+- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md), how it is built, and how one message and one write travel through it
 - **Discovery note:** [docs/discovery.md](docs/discovery.md)
 
 ## How it works
