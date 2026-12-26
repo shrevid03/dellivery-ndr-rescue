@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 import httpx
 import pytest
 
+from app import clock
 from app.tms import RateLimiter, TMSClient, TMSRejected, TMSUnavailable
 from tests.mock_tms import MockTMS
 
@@ -120,3 +123,35 @@ def test_an_older_slot_in_the_timeline_does_not_count_as_landed():
     client.write("reattempt", "A", SLOT, "key-1")
     client.write("reattempt", "A", {**SLOT, "slot": "morning"}, "key-2")
     assert client.landed("reattempt", "A", SLOT) is False
+
+
+def test_reads_and_writes_have_separate_health():
+    """On 26 Dec the sandbox answered reads while every write failed. One light for both would have hidden that."""
+    tms = MockTMS()
+    tms.add("A")
+    client = tms.client_factory("k")
+    assert {k: v["state"] for k, v in client.health.report().items()} == {"reads": "unknown", "writes": "unknown"}
+    ok = tms.handle
+    client.http = httpx.Client(base_url="http://tms", transport=httpx.MockTransport(lambda r: httpx.Response(500) if r.method == "POST" else ok(r)))
+    client.shipment("A")
+    with pytest.raises(TMSUnavailable):
+        client.write("reattempt", "A", SLOT, "key-1")
+    seen = client.health.report()
+    assert seen["reads"]["state"] == "ok" and seen["writes"]["state"] == "failing" and "500" in seen["writes"]["error"]
+    clock.freeze(clock.now() + timedelta(hours=1))
+    assert client.health.report()["reads"]["state"] == "stale"
+    client.http = httpx.Client(base_url="http://tms", transport=httpx.MockTransport(ok))
+    client.write("reattempt", "A", SLOT, "key-1")
+    assert client.health.report()["writes"]["state"] == "ok"
+    with pytest.raises(TMSRejected):
+        client.write("reattempt", "A", {**SLOT, "date": "2026-12-27"}, "key-2")
+    assert client.health.report()["writes"]["state"] == "ok"  # a clear no is an answer
+
+
+def test_our_own_rate_limit_is_not_a_tms_failure():
+    tms = MockTMS()
+    client = tms.client_factory("k")
+    client.limiter.blocked_until = 1000
+    with pytest.raises(TMSUnavailable):
+        client.shipment("A")
+    assert client.health.report()["reads"]["state"] == "unknown"

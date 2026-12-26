@@ -14,6 +14,7 @@ import time
 
 import httpx
 
+from . import clock
 from .config import settings
 
 log = logging.getLogger("tms")
@@ -43,6 +44,32 @@ class TMSRejected(TMSError):
 
 class TMSUnavailable(TMSError):
     """No clear answer in time. For a write, it may or may not have been applied."""
+
+
+class TMSBusy(TMSUnavailable):
+    """Our own rate limit held the call back, so this says nothing about the TMS."""
+
+
+class Health:
+    """What the last real reads and writes met. Reads can work while writes fail, so they are kept apart."""
+
+    FRESH_S = 1800
+
+    def __init__(self):
+        self.seen = {k: {"last_ok": None, "last_error": None, "error": None} for k in ("reads", "writes")}
+
+    def note(self, method: str, error: str | None = None) -> None:
+        row = self.seen["reads" if method == "GET" else "writes"]
+        row.update({"last_ok": clock.ts()} if error is None else {"last_error": clock.ts(), "error": error})
+
+    def report(self) -> dict:
+        """state: unknown (nothing tried since the app started), ok, failing, or stale (worked, but not lately)."""
+        out = {}
+        for kind, row in self.seen.items():
+            ok, bad = row["last_ok"], row["last_error"]
+            state = "unknown" if not ok and not bad else "failing" if bad and bad >= (ok or 0) else "ok" if clock.ts() - ok < self.FRESH_S else "stale"
+            out[kind] = {"state": state, **row}
+        return out
 
 
 class RateLimiter:
@@ -86,8 +113,8 @@ def limiter_for(key: str) -> RateLimiter:
 
 class TMSClient:
     def __init__(self, api_key: str, base_url: str | None = None, transport=None, sleep=time.sleep,
-                 monotonic=time.monotonic, limiter: RateLimiter | None = None):
-        self.key = api_key
+                 monotonic=time.monotonic, limiter: RateLimiter | None = None, health: Health | None = None):
+        self.key, self.health = api_key, health or Health()
         self.sleep, self.monotonic = sleep, monotonic
         self.limiter = limiter or limiter_for(api_key)
         self.http = httpx.Client(
@@ -99,7 +126,21 @@ class TMSClient:
 
     # ---- one call, with everything that can go wrong
 
-    def request(self, method: str, path: str, *, body=None, params=None, idem_key=None,
+    def request(self, method: str, path: str, **kw):
+        try:
+            data = self._request(method, path, **kw)
+        except TMSRejected:
+            self.health.note(method)  # a clear no is still an answer
+            raise
+        except TMSBusy:
+            raise
+        except TMSUnavailable as exc:
+            self.health.note(method, str(exc))
+            raise
+        self.health.note(method)
+        return data
+
+    def _request(self, method: str, path: str, *, body=None, params=None, idem_key=None,
                 background=False, budget_s: float | None = None):
         budget = budget_s if budget_s is not None else (180 if background else settings.tms_inline_budget_s)
         deadline = self.monotonic() + budget
@@ -113,10 +154,10 @@ class TMSClient:
             if wait > 0:
                 if not background:
                     if wait > patience:
-                        raise TMSUnavailable("the rate limit did not clear in time")
+                        raise TMSBusy("the rate limit did not clear in time")
                     patience, deadline = patience - wait, deadline + wait
                 elif self.monotonic() + wait > deadline:
-                    raise TMSUnavailable("rate limit wait is longer than the time budget")
+                    raise TMSBusy("rate limit wait is longer than the time budget")
                 self.sleep(wait)
                 continue
             attempt += 1

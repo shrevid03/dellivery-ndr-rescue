@@ -10,7 +10,7 @@ from . import clock
 from .config import settings
 from .db import DB
 from .masking import phone_hash
-from .tms import TMSClient, TMSRejected, TMSUnavailable
+from .tms import Health, TMSClient, TMSRejected, TMSUnavailable
 
 log = logging.getLogger("service")
 OPEN = ("active", "handoff", "saving")
@@ -20,6 +20,7 @@ class Service:
     def __init__(self, db: DB, client_factory=TMSClient):
         self.db = db
         self.client_factory = client_factory
+        self.health = Health()
         self._clients: dict[str, TMSClient] = {}
         self._locks: dict[str, threading.RLock] = {}
         self._guard = threading.Lock()
@@ -45,6 +46,7 @@ class Service:
             if tenant_id not in self._clients:
                 row = self.db.one("SELECT api_key FROM tenants WHERE id = ?", (tenant_id,))
                 self._clients[tenant_id] = self.client_factory(row["api_key"])
+                self._clients[tenant_id].health = self.health
             return self._clients[tenant_id]
 
     def event(self, ship: dict, kind: str, conv_id: str | None = None, **detail) -> None:

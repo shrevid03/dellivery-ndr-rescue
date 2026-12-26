@@ -89,7 +89,7 @@ class Worker:
             try:
                 tenant = self.s.main_tenant()
                 if not tenant:
-                    tenant = self.s.tenant(TMSClient.create_tenant("ndr-rescue-pilot"), "main")
+                    tenant = self.s.tenant(TMSClient.create_tenant("ndr-rescue-pilot", health=self.s.health), "main")
                 self.register_webhook(tenant["id"])
                 known = {r["ndr_id"]: r for r in self.s.db.all("SELECT id, ndr_id, tms_status FROM shipments WHERE tenant_id = ?", (tenant["id"],))}
                 seen, count = set(), 0
