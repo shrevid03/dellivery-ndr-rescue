@@ -4,6 +4,21 @@
 
 An agent that messages customers after a failed delivery, in English, Hinglish, Hindi or Tamil, fixes the problem, and writes the result to the transport system (TMS). The NDR desk watches every chat in a console and can take over.
 
+## Start here: talk to the agent yourself
+
+**[Be the customer](https://ndr-rescue-nhwn.onrender.com/#play/try)** opens your own private chat with the real agent. There is no sign-in, and only you can see it. It runs on a stand-in TMS that you can break, so nothing you do reaches the shared chats, the numbers on the console or the TMS sandbox.
+
+1. Pick why the delivery failed and a language: English, Hinglish, Hindi or Tamil.
+2. Set **How your TMS behaves** to "Bookings fail, reading works", then start the chat.
+3. Ask for a day, for example "tomorrow evening", and say yes. The agent says the booking is still being saved, never that it is booked.
+4. Set the TMS back to "Works normally" and pick **Send it again now**. Only then does the customer hear "booked".
+
+Next to the chat, the transaction inspector shows what the customer agreed to, the request, its key, each round of sending, and whether the TMS really holds the change. Then try "Saves, but its reply is lost": the TMS keeps the booking but its answer never arrives, and the retry uses the same key, so there is still one booking.
+
+[![A private test chat: the customer said yes while bookings fail, so the agent says it is still being saved, and the inspector shows the waiting request](docs/images/private-test-chat.png)](https://ndr-rescue-nhwn.onrender.com/#play/try)
+
+## Also on the live site
+
 - **Ops console, Rescue Studio:** `/`, or `/#tour` to start with the guided tour
 - **Customer chat:** `/chat/{token}`, linked from each shipment in the console
 - **Discovery note:** [docs/discovery.md](docs/discovery.md)
@@ -67,8 +82,8 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
-| Unit, API and chat tests | `python -m pytest` | 870 pass on SQLite. An earlier 651 of them also passed on Postgres |
-| Browser tests: the tour, town pins, sources, takeover, a recorded scenario, the simulator, health, the inspector, practice chats, phone layout | `pip install -r requirements-browser.txt && playwright install chromium && python -m pytest browser_tests` | 22 pass in Chrome |
+| Unit, API and chat tests | `python -m pytest` | 870 pass, on SQLite and on Postgres. Both run on every push |
+| Browser tests: the tour, town pins, sources, takeover, a recorded scenario, the simulator, health, the inspector, practice chats, phone layout | `pip install -r requirements-browser.txt && playwright install chromium && python -m pytest browser_tests` | 22 pass in Chrome, also on every push |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |
@@ -76,7 +91,7 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 | 62 chats with unusual wording | `python -m evals.run_eval evals/unusual_held.jsonl` | Version one: 20 right. Now: all right |
 | 86 sentences that only look like a stop, a cancel or a complaint | `python -m pytest tests/test_reading.py` | None misread |
 | Digital twin of a pilot day | `python -m evals.twin` | No double bookings in 4 scenarios |
-| Real TMS sandbox | `python scripts/live_check.py` | 16 of 16 against the hosted sandbox on 25 Dec 2026, also run nightly by the "live check" workflow |
+| Real TMS sandbox | `python scripts/live_check.py` | 16 of 16 against the hosted sandbox on 26 Dec 2026, through the live site (add its address to the command). A daily "live check" workflow runs it too, and fails when the sandbox itself is down |
 
 **How to read these.** "Right" means the TMS ends up with exactly the expected write, once. The 300 samples contain only 136 different chats, and the rules were written with them in view, so 100% there shows coverage and not how the agent does on new wording. The harder and red-team chats were written for this repo and used to fix bugs, so they guard against regressions. The 266 newer chats are a fairer test. They were written before the change they measure, and half of the first set and all of the second were scored without looking at the failures: 98 of 101 and 61 of 62. The last four were fixed afterwards. One author wrote both the chats and the word lists, so expect real customers to score lower. The honest number will come from them.
 
@@ -103,7 +118,7 @@ The rescue rate only reflects how often we assumed customers would answer (`BEHA
 |---|---|
 | **Control tower** | A town with pins for contacted customers, the results, and where everyone is now. Drag and zoom the town, or pick **Fly over** to visit the chats one by one. **Daily view** drops the pictures and puts the work queue first |
 | **Rescue inbox** | Every chat, filters, the desk brief, takeover, replies and TMS writes. The **transaction inspector** shows each write: the customer's yes, the request with personal details hidden, its key, every round of sending, and a check against the TMS record |
-| **Agent playground** | Eight recorded chats played step by step with the reason for each step. **Be the customer** opens a private chat with the real agent, where you pick the failure reason, the language and how the TMS misbehaves |
+| **Agent playground** | Eight recorded chats played step by step with the reason for each step. **[Be the customer](https://ndr-rescue-nhwn.onrender.com/#play/try)** opens a private chat with the real agent, where you pick the failure reason, the language and how the TMS misbehaves |
 | **Impact simulator** | What fewer returns could be worth, from assumptions you can change |
 | **Reliability center** | Live state of the app, TMS reads, TMS writes and the retry queue, each on its own, and how a lost reply does not become a second booking |
 | **Judge's map** | What the client asked for, and where to see each part |
