@@ -115,6 +115,11 @@ T: dict[str, dict[str, str]] = {
         HG: "Thanks. Paas mein koi landmark hai, jaise dukaan, school ya mandir?",
         HI: "धन्यवाद। पास में कोई लैंडमार्क है, जैसे दुकान, स्कूल या मंदिर?",
         TA: "நன்றி. அருகில் கடை, பள்ளி, கோவில் போன்ற அடையாளம் ஏதாவது உள்ளதா?"},
+    "name_landmark": {
+        EN: "What is it called? For example, \"near SBI ATM\".",
+        HG: "Uska naam kya hai? Jaise \"SBI ATM ke paas\".",
+        HI: "उसका नाम क्या है? जैसे \"SBI ATM के पास\"।",
+        TA: "அதன் பெயர் என்ன? உதாரணம்: \"SBI ATM அருகில்\"."},
     "ask_pincode": {
         EN: "Thanks. What is the 6-digit pincode?", HG: "Thanks. 6 digit ka pincode kya hai?",
         HI: "धन्यवाद। 6 अंकों का पिनकोड क्या है?", TA: "நன்றி. 6 இலக்க பின்கோடு என்ன?"},

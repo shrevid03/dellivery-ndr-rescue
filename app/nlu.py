@@ -91,15 +91,26 @@ DAY_WORDS = [  # longest first, matched text is blanked so "tomorrow" is not rea
     (0, rx("today", "tonight", "aaj", "आज", "inn?a?ik+u", "indru", "aaj hi", "टुडे")),
     (0, re.compile(rf"(?<![{TAM}])(?:இன்று|இன்றைக்கு|இன்னைக்கு|இன்றே)")),
 ]
-WEEKDAYS = [
-    rx("mon(?:day)?", "somwa+r", "सोमवार", "thinga[tl]\\w*", "திங்கள்?\\w*", "திங்கட்\\w*"),
-    rx("tue(?:s|sday)?", "mangalwa+r", "मंगलवार", "செவ்வாய்\\w*", "sevvai"),
-    rx("wed(?:nesday)?", "budhwa+r", "बुधवार", "புதன்\\w*", "budhan"),
-    rx("thu(?:r|rs|rsday)?", "guruwa+r", "brihaspatiwa+r", "गुरुवार", "गुरूवार", "बृहस्पतिवार", "வியாழ\\w*", "vyazhan"),
-    rx("fri(?:day)?", "shukrawa+r", "शुक्रवार", "வெள்ளி\\w*", "velli"),
-    rx("sat(?:urday)?", "shaniwa+r", "शनिवार", "சனி\\w*", "sani"),
-    rx("sun(?:day)?", "itwa+r", "raviwa+r", "रविवार", "इतवार", "ஞாயி\\w*", "nyayiru"),
+# "Mangal", "budh" and "jumma" are also names. They mean a day alone, or with "ko", "subah" or the like after them.
+_THEN = "\\s+(?:ko|tak|ke din|subah?|sha+m|dopa?ha?r|raat|morning|evening|afternoon|को|तक|के दिन|सुबह|शाम|दोपहर|रात)"
+
+
+def _day(name: str) -> str:
+    return rf"{name}(?={_THEN})|(?<!\S\s){name}(?=\W*$)"
+
+
+WEEKDAYS = [  # Hindi names end in -war, -waar, -var, -vaar or -bar when typed in English letters
+    rx("mon(?:day)?", "som[vwb]a+r", "सोमवार", "मन?्?डे", "मंडे", "th?ing[ae][tlk]\\w*", "திங்கள்?\\w*", "திங்கட்\\w*", "ம[னண]்டே"),
+    rx("tue(?:s|sday)?", "mangal[vwb]a+r", _day("mangal"), "मंगलवार", _day("मंगल"), "ट्यू[सज]्?डे", "செவ்வாய்\\w*", "(?:s|ch)evva+i(?:k\\w*)?", "டியூஸ்டே"),
+    rx("wed(?:nesday)?", "bud(?:dh|h)?[vwb]a+r", _day("budh"), "बुधवार", _day("बुध"), "वेडने?सडे", "வெட்னஸ்டே", "புதன்\\w*", "[bp]udhan(?:k\\w*)?"),
+    rx("thu(?:r|rs|rsday)?", "gur[ou]*[vwb]a+r", "br[iu]?h?aspat[iy]?[vwb]a+r", "ve+r[vw]a+r", "गुर[ुू]वार", "बृहस्पतिवार", "वीरवार", "थर्सडे", "வியாழ\\w*", "தர்ஸ்டே", "vi?ya+(?:zh|z|l)a[kn]\\w*"),
+    rx("fri(?:day)?", "sh?uk+(?:ra|ar|r)[vwb]a+r", _day("jumm?[ae]h?"), "शुक्रवार", _day("जुम्?मे"), "फ्रा[इई]डे", "வெள்ளி\\w*", "(?:ஃப்|ப்|பி)ரைடே", "velli(?:k\\w*)?"),
+    rx("sat(?:urday)?", "sh?ani[vwb]a+r", "shanichar", "शनिवार", "शनिचर", "स[ैे]टरडे", "சனி\\w*", "சாட்டர்டே", "sani(?:k\\w*)?"),
+    rx("sun(?:day)?", "[ie]t[vwb]a+r", "ra[bv]i[vwb]a+r", "रविवार", "इतवार", "स(?:ं|न्)डे", "ஞாயி\\w*", "ச[னண]்டே", "(?:g?ny|nj|gn)a+yi?r+u(?:k\\w*)?"),
 ]
+# Areas and markets named after a day, such as Somwar Peth in Pune. These are places, not days.
+DAY_PLACE = re.compile(r"\s*(?:(?:peth?|road|rd|marg|street|gali|lane|chowk|market|ba[zj]+a+r|haat|nagar|colony|vihar|layout|circle|mandir|temple|"
+                       r"masjid|church|puri|wad[ai]|वाडा|enclave|society|apartments?)\b|पेठ|रोड|मार्ग|गली|चौक|मार्केट|बाजार|नगर|कॉलोनी|मंदिर|मस्जिद|हाट)", re.I)
 MONTHS = {m: i for i, names in enumerate([
     "jan january जनवरी ஜனவரி", "feb february फरवरी பிப்ரவரி", "mar march मार्च மார்ச்", "apr april अप्रैल ஏப்ரல்",
     "may मई மே", "jun june जून ஜூன்", "jul july जुलाई ஜூலை", "aug august अगस्त ஆகஸ்ட்",
@@ -218,7 +229,8 @@ def parse_when(t: str, today: date, address=False) -> When:
                 _calendar(take, m, int(m.group(1)), None, today)
         for wd, pat in enumerate(WEEKDAYS):
             for m in list(pat.finditer(work)):
-                take(m, today + timedelta(days=(wd - today.weekday()) % 7))
+                if not DAY_PLACE.match(work, m.end()):
+                    take(m, today + timedelta(days=(wd - today.weekday()) % 7))
 
         away = bool(AWAY.search(piece)) and not SEND.search(piece)
         for start, end, value in sorted(found):
@@ -293,6 +305,7 @@ LM_POST = re.compile(
     rf"(?i)^(.+?)\s+(?:(?:ke|k|kay)\s+(pa+s|sa+mne|pe+che|bagal|nazdee?k|najdee?k)(?:\s+(?:mein|me|hai|wala|wali))*"
     rf"|के\s+(पास|सामने|पीछे|नज़दीक|नजदीक|बगल)(?:\s+(?:में|है))*"
     rf"|(அருகில்|பக்கத்தில்|அருகே|எதிரில்|எதிரே|பின்னால்|பின்புறம்|pakkathula|ethirla))(?![{WORD}]).*$")
+BARE_YES = re.compile(r"\W*(?:yes|yeah|yep|ya|ok|haa?n?|ji|haanji|aama?|aamaa|हाँ|हां|हा|जी|ஆம்|ஆமா|ஆமாம்)(?:[\s,]+(?:ji|haan|there is(?: one)?|hai|irukku|जी|हाँ|हां|है|உள்ளது|இருக்கு|இருக்கிறது))*\W*$")
 NO_LANDMARK = re.compile(r"no (?:landmark|such)|landmark (?:nahi|nhi|नहीं|illa)|koi landmark nahi|कोई लैंडमार्क नहीं|nothing nearby|"
                          r"லேண்ட்மார்க் இல்லை|don't know|pata nahi|पता नहीं|தெரியாது|^\W*(?:no|none|nahi|nope|नहीं|इல்லை|இல்லை|illa|na)\W*$")
 ADDR_TALK = re.compile(r"(?i)address|\baddr\b|\bpata\b|पता|एड्रेस|முகவரி|mugavari|house no|ghar ka number|मकान नंबर|landmark|"
@@ -373,6 +386,8 @@ def parse_address(raw: str, expect: str | None = None) -> Address | None:
             no_money = no_money[:m.start()] + " , " + no_money[m.end():]
     text = no_money
 
+    if expect == "landmark" and BARE_YES.match(low):  # "Is there a landmark?" "Yes." names none
+        return None
     if expect == "landmark" and NO_LANDMARK.search(low):
         out.no_landmark = True
         return out
