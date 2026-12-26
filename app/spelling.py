@@ -10,7 +10,9 @@ SHORT = {"kl": "kal", "hn": "haan", "hnji": "haan ji", "prso": "parso", "prson":
          "bhjo": "bhejo", "bhj": "bhej", "krdo": "kar do", "krna": "karna", "krdijiye": "kar dijiye", "kr": "kar", "plss": "please",
          "cncl": "cancel", "cancle": "cancel", "canel": "cancel", "addrs": "address", "adress": "address", "msgs": "messages", "mesage": "message",
          "delvry": "delivery", "dlvry": "delivery", "pymt": "payment", "paymnt": "payment", "2mrw": "tomorrow", "tmw": "tomorrow",
-         "tomm": "tomorrow", "tom": "tomorrow", "thik": "theek", "thk": "theek", "abi": "abhi", "dnt": "don't", "wnt": "want", "wat": "what"}
+         "tomm": "tomorrow", "tom": "tomorrow", "thik": "theek", "thk": "theek", "abi": "abhi", "dnt": "don't", "wnt": "want", "wat": "what",
+         "mondy": "monday", "munday": "monday", "mandey": "monday", "mnday": "monday", "monady": "monday", "firday": "friday", "fridy": "friday", "frday": "friday",
+         "wensday": "wednesday", "wensdy": "wednesday", "sundy": "sunday", "sunady": "sunday"}
 # Long words where one slip of the thumb cannot turn them into another common word.
 KEY = ["tomorrow", "evening", "morning", "afternoon", "tuesday", "wednesday", "thursday", "saturday", "cancel", "address", "pincode",
        "landmark", "payment", "online", "discount", "refund", "message", "messages", "deliver", "delivery", "delivered", "received",

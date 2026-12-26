@@ -640,7 +640,20 @@ class Agent:
             return t("choice", lang)
         if ask == "cod":
             return t("open_cod", lang).split(". ", 1)[-1] if lang != "hi" else t("open_cod", lang).split("। ", 1)[-1]
+        if ask == "when" and st["draft"].get("slot"):
+            return t("ask_day", lang, slot=slot_text(st["draft"]["slot"], lang), last=day_text(last_day(clock.now().date()), lang))
         return t("ask_when", lang) if ask else ""
+
+    def propose(self, conv: dict, ship: dict, st: dict, prefix: str = "") -> list[str]:
+        """A yes to "which day?" does not say which. Asking again goes in circles, so offer the first free slot to say yes to."""
+        draft, today = st["draft"], clock.now().date()
+        if draft.get("date"):
+            same_day = draft["date"] == today.isoformat()
+            draft["slot"] = next((s for s in SLOT_STARTS if not (same_day and slot_over(s))), "evening")
+        else:
+            draft["slot"] = draft.get("slot") or "morning"
+            draft["date"] = next_day(today, draft["slot"], 1).isoformat()
+        return self.confirm(conv, ship, st, prefix)
 
     def miss(self, conv, ship, st, text: str, limit=MAX_MISSES) -> list[str]:
         st["misses"] = st.get("misses", 0) + 1
@@ -691,6 +704,8 @@ class Agent:
             self.s.set_conv(conv, status="active", outcome=None, resolved_at=None)
             st["closed"] = False
         q = self.question(conv, ship, st)
+        said = [m["text"] for m in self.s.messages(conv["id"]) if m["sender"] == "agent"][-1:]
+        repeats = bool(q and said and said[0].endswith(q))
         if p.info:
             return [f"{self.answer(ship, lang, p.info)}\n\n{q}".strip()]
         if p.later:
@@ -712,7 +727,7 @@ class Agent:
                 return self.confirm(conv, ship, st)
             return self.unclear(conv, ship, st) if not p.understood else self.miss(conv, ship, st, q)
         if ask == "cod":
-            if p.cash or p.no_prepaid or p.want or p.deny:
+            if (p.affirm and repeats) or p.cash or p.no_prepaid or p.want or p.deny:
                 st["ask"] = "when"
                 return [prefix + t("ask_when", lang)]
             return self.unclear(conv, ship, st) if not p.understood else self.miss(conv, ship, st, q)
@@ -721,6 +736,14 @@ class Agent:
             return [t("choice", lang)]
         if p.address_bad or (ask == "address" and p.affirm):
             return [t("ask_address", lang)]
+        if (p.affirm or p.want or p.keep) and repeats and ask in ("when", "slot"):
+            return self.propose(conv, ship, st, prefix)
+        if p.affirm and ask == "landmark" and st["draft"].get("address"):
+            if not st.get("landmark_named"):
+                st["landmark_named"] = True
+                return [prefix + t("name_landmark", lang)]
+            st["draft"]["address"]["no_landmark"] = True  # two yeses and no name: go on without one
+            return self.next_question(conv, ship, st, prefix)
         if p.affirm or p.want or p.greet or p.thanks or p.cash or p.keep or p.ask_lang or p.phone:
             return [prefix + q] if q else [t("all_set", lang)]
         if not ask:
