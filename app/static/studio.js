@@ -61,17 +61,10 @@ $('pl-step').onclick = () => { stopPlay(); if (play.steps.length) step(); };
 $('pl-reset').onclick = () => pickScene(play.k);
 onPage.play = arg => { if (arg === 'try') return tab(true); if (!play || (arg && arg !== play.k)) pickScene(SCENES.some(s => s[0] === arg) ? arg : 'reschedule'); };
 
-// ---- playground: be the customer, in a real chat
+// ---- playground: be the customer (practice.js)
 
-function tab(live) { $('tab-try').setAttribute('aria-selected', live); $('tab-replay').setAttribute('aria-selected', !live); $('try').hidden = !live; $('replay').hidden = live; if (live) { stopPlay(); findChat(); } else $('tryframe').removeAttribute('src'); }
-$('tab-replay').onclick = () => tab(false); $('tab-try').onclick = () => tab(true);
-async function findChat() {
-  const say = (...x) => $('trytext').replaceChildren(art(Art.empty, 'div'), ...x); $('tryphone').hidden = true; say(el('h2', { textContent: 'Looking for an open chat' }));
-  let c = null, m = null; try { m = await live('metrics'); c = (await live('conversations?status=active&limit=50')).conversations.find(x => x.source !== 'eval' && x.mode === 'agent'); } catch (x) { return say(el('h2', { textContent: x.message })); }
-  if (!c) return say(el('h2', { textContent: 'No open chat right now' }), el('p', { textContent: m.poll.last_poll_error ? 'The TMS sandbox is not answering, so the app has no failed deliveries to talk about. It keeps trying.' : 'The app is still reading failed deliveries from the TMS.' }), el('button', { textContent: 'Look again', onclick: findChat }), el('button', { className: 'main', textContent: 'Watch a recorded chat', onclick: () => tab(false) }));
-  const { conversation, shipment } = await live('conversations/' + c.id); $('tryframe').src = '/chat/' + conversation.token; $('tryphone').hidden = false;
-  say(el('h2', {}, `You are ${shipment.name} `, el('span', { className: 'src live', textContent: 'Live agent' })), el('p', { textContent: 'This is a real chat with the running agent, about a sandbox shipment. What you agree to is written to the TMS sandbox. Try any of these:' }), el('ul', { className: 'tries' }, ['kal shaam ko bhej do', 'Can I get a discount?', 'நாளை காலை வாருங்கள்', 'I want to talk to a person', 'STOP'].map(x => el('li', { textContent: x }))), el('button', { textContent: 'See it from the desk’s side', onclick: () => { $('source').value = ''; chosen = true; go('inbox', c.id); refresh(); } }));
-}
+function tab(live) { $('tab-try').setAttribute('aria-selected', live); $('tab-replay').setAttribute('aria-selected', !live); $('try').hidden = !live; $('replay').hidden = live; if (live) stopPlay(); }
+$('tab-replay').onclick = () => { tab(false); if (!play) pickScene('reschedule'); }; $('tab-try').onclick = () => tab(true);
 
 // ---- impact simulator
 
@@ -112,7 +105,7 @@ function drawLadder(h, ai, model) {
     ['user', '#ece6f8', '#6c469f', 'AI model, if needed', 'Sees masked text only, and can only pick a label from a fixed list.', !h ? 'Not known' : ai ? `On: ${model}` : 'Off on this server', ai ? 'live' : 'sim'], ['wait', '#fbead4', '#8f4f0c', 'Ask again', 'Still unsure? The customer gets a numbered menu, then a person.', 'Always on', 'live']]
     .map(([icon, bg, ink, name, text, state, cls]) => { const i = art(Art.icon[icon]); i.style.cssText = `background:${bg};color:${ink}`; return el('li', {}, i, el('b', { textContent: name }), el('p', { textContent: text }), el('span', { className: 'src ' + cls, textContent: state })); }));
 }
-$('checks').replaceChildren(...[['Unit, API and chat tests', '825 pass'], ['Sample conversations from the challenge, 300', '300 right'], ['Harder chats written for this project, 120', '120 right'], ['Red-team chats, 54', '54 right'], ['Unusual wording, scored before looking at the failures, 62', '61 right'], ['Sentences that only look like a stop or a cancel, 86', 'None misread'], ['The hosted TMS sandbox, on 25 Dec 2026', '16 of 16']].map(([a, b]) => el('div', {}, art(Art.icon.check), el('span', { textContent: a }), el('b', { textContent: b }))));
+$('checks').replaceChildren(...[['Unit, API and chat tests', '867 pass'], ['Browser tests of the main paths, in Chrome', '20 pass'], ['Sample conversations from the challenge, 300', '300 right'], ['Harder chats written for this project, 120', '120 right'], ['Red-team chats, 54', '54 right'], ['Unusual wording, scored before looking at the failures, 62', '61 right'], ['Sentences that only look like a stop or a cancel, 86', 'None misread'], ['The hosted TMS sandbox, on 25 Dec 2026', '16 of 16']].map(([a, b]) => el('div', {}, art(Art.icon.check), el('span', { textContent: a }), el('b', { textContent: b }))));
 $('twin').replaceChildren(...[['', 'Normal', '40% of replies lost', '2-hour outage', '400 failures in an hour'], ['Double bookings', '0', '0', '0', '0'], ['Contacted within 30 min', '100%', '100%', '88%', '100%'], ['Slowest reply to a customer', '2 s', '39 s', '40 s', '2 s']].map((r, i) => el('tr', {}, r.map(x => el(i ? 'td' : 'th', { textContent: x })))));
 (function lost() {
   const small = innerWidth <= 720, W = small ? 470 : 760, L = small ? 4 : 36, R = W - L - 150, f = small ? 19 : 14, half = small ? 46 : 78, from = L + 156 + half, to = R - 6 - half;

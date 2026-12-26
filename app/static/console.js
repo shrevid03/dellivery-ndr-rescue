@@ -21,7 +21,7 @@ async function live(path, body) {
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'That did not work'); return d;
 }
 const isExample = () => $('source').value === 'example';
-async function loadExamples() { if (!EX) { const r = await fetch('/static/examples.json?v=4'); if (!r.ok) throw new Error('The recorded examples did not load'); EX = await r.json(); EX.metrics.median_minutes_to_resolve = null; } return EX; }
+async function loadExamples() { if (!EX) { const r = await fetch('/static/examples.json?v=5'); if (!r.ok) throw new Error('The recorded examples did not load'); EX = await r.json(); EX.metrics.median_minutes_to_resolve = null; } return EX; }
 async function example(path, body) {
   await loadExamples(); const [p, query] = path.split('?'), q = new URLSearchParams(query), [, id, what] = p.split('/');
   if (p === 'metrics' || p === 'patterns') return EX[p];

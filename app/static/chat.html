@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dellivery chat</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/base.css?v=4">
+<title>Dellivery chat</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/base.css?v=5">
 <style>
 body{display:flex;justify-content:center;background:radial-gradient(circle at 12% 20%,#dcefe4,transparent 38%),radial-gradient(circle at 88% 80%,#fbead4,transparent 40%),radial-gradient(circle at 85% 12%,#e5edfb,transparent 34%),var(--bg)}
 .phone{display:flex;flex-direction:column;width:100%;max-width:520px;height:100dvh;background:var(--shade);box-shadow:0 0 60px #1f332e1f;overflow:hidden}
@@ -29,7 +29,7 @@ form input{flex:1;border-radius:22px;padding:8px 16px}form button{border-radius:
 <section id="call" role="dialog" aria-label="Voice call" hidden><div class="caller" data-art="pip"></div><h2>Dellivery is calling</h2><p id="said">About your delivery</p>
 <div class="btns"><button id="decline" class="end">Decline</button><button id="answer" class="main">Answer</button></div>
 <small id="hint" style="color:var(--soft)"></small></section>
-<script src="/static/art.js?v=4"></script><script src="/static/fx.js?v=4"></script>
+<script src="/static/art.js?v=5"></script><script src="/static/fx.js?v=5"></script>
 <script>
 const token=location.pathname.split('/').pop(),stream=document.getElementById('stream'),input=document.getElementById('text'),btn=document.querySelector('form button');
 let shown='',lang='en',inCall=false,ear=null;

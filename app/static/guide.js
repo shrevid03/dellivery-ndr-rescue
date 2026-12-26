@@ -7,11 +7,11 @@
     ['tower', '#flowcard', 'Where everyone is now', 'Follow the parcels. Every customer ends up rescued, waiting, going back, or with a person. Pick a stop to open those chats.'],
     ['inbox', '#listpane', 'The rescue inbox', 'The desk sees every chat here. People waiting for a human come first. You can filter by status, reason, language and brand.', () => { for (const k of ['q', 'status', 'reason', 'lang', 'brand']) $(k).value = ''; refresh(); }],
     ['inbox', '#middle', 'Step in at any time', 'Here is a full chat, with the customer’s journey on top. Take over stops the agent, so the two never talk over each other. Then you reply, and hand it back when you are done.', openOne],
-    ['inbox', '#side', 'No mystery scores', 'This side says why the chat came to the desk and what to do next. The rescue priority shows a reason for every point, and the timeline shows how the agent read each message: fixed rules first, and an AI model only when the rules are unsure.', openOne],
+    ['inbox', '#side', 'No mystery scores', 'This side says why the chat came to the desk and what to do next. The rescue priority shows a reason for every point, and the transaction inspector shows each booking: what the customer agreed to, what was sent, and what the delivery system answered.', openOne],
     ['play', '#stage', 'Now the hard part', 'Watch Sunita say yes just as the delivery system goes down. She is told it is still being saved. She only hears “booked” once the system confirms it.', () => { tab(false); pickScene('outage').then(startPlay); }],
     ['trust', '#lost', 'Never booked twice', 'Sometimes the system saves a booking but its reply gets lost. The app asks again with the same key, so the courier never gets the same parcel twice.', () => window.playLost()],
     ['impact', '#impactout', 'What it could be worth', 'Move the sliders to see what fewer returns would save. These are assumptions, not results, and the page says so.'],
-    ['map', '.maphead', 'Your turn', 'This map lists what the client asked for and where to see each one. You can also be the customer, in the Agent playground. Thanks for walking me home!'],
+    ['map', '.maphead', 'Your turn', 'This map lists what the client asked for and where to see each one. You can also be the customer, in a private chat where you decide how the delivery system behaves. Thanks for walking me home!'],
   ];
   async function openOne() { const { conversations } = await api('conversations?status=handoff'); const c = conversations[0] || (await api('conversations')).conversations[0]; if (c && c.id !== current) await openChat(c.id, page !== 'inbox' ? undefined : false); }
 

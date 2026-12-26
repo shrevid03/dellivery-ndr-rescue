@@ -20,7 +20,7 @@ def test_every_file_the_pages_ask_for_is_there(web):  # noqa: F811
 
 
 def test_every_element_a_script_looks_up_exists():
-    html, scripts = (STATIC / "console.html").read_text(encoding="utf-8"), "".join((STATIC / f).read_text(encoding="utf-8") for f in ("console.js", "studio.js", "shows.js"))
+    html, scripts = (STATIC / "console.html").read_text(encoding="utf-8"), "".join((STATIC / f).read_text(encoding="utf-8") for f in ("console.js", "studio.js", "practice.js", "shows.js"))
     made = set(re.findall(r"id: '([\w-]+)'", scripts)) | set(re.findall(r'id="([\w-]+)"', scripts))
     wanted = set(re.findall(r"\$\('([\w-]+)'\)", scripts)) - made
     assert not {x for x in wanted if f'id="{x}"' not in html and not re.match(r"(v|l|c|n|tr|p)-", x)}

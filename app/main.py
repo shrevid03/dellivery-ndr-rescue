@@ -7,6 +7,7 @@ import secrets
 import statistics
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 import anyio.to_thread
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -14,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import clock, demo, llm, proof
+from . import clock, demo, llm, practice, proof
 from .agent import RESCUES, Agent
 from .brands import all_brands
 from .config import settings
@@ -49,6 +50,18 @@ class Action(BaseModel):
 
 class Login(BaseModel):
     password: str
+
+
+class PracticeStart(BaseModel):
+    reason: Literal[tuple(practice.REASONS)]
+    lang: Literal[practice.LANGS]
+    name: str = Field("Asha", max_length=30)
+
+
+class PracticeFault(BaseModel):
+    fault: Literal[practice.FAULTS]
+    status: int = Field(422, ge=400, le=599)
+    message: str = Field("", max_length=200)
 
 
 def chat_detail(service: Service, agent: Agent, cid: str) -> dict:
@@ -381,6 +394,51 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
                 "needs_human": sum(r["status"] == "handoff" for r in contacted), "opted_out": sum(r["status"] == "opted_out" for r in contacted),
                 "cost_inr": round(cost, 2), "cost_per_rescue_inr": round(cost / len(rescued), 2) if rescued else None,
                 "by_reason": reasons, "outcomes": outcomes, "pending_writes": waiting, "poll": worker.status}
+
+    # ---------------------------------------------------------------- practice chats, each in its own room
+
+    rooms = practice.Rooms()
+
+    def room_view(room: practice.Room) -> dict:
+        d = chat_detail(room.s, room.agent, room.cid)
+        d["conversation"].pop("token")
+        return {"id": room.id, **d, "quick": room.agent.quick_replies(room.s.conv(room.cid)), "closed": room.s.is_opted_out(room.s.shipment(d["shipment"]["id"])),
+                "fault": room.tms.fault, "calls": room.tms.log, "matches": room.matches(), "turns_left": practice.MAX_TURNS - room.turns}
+
+    def in_room(rid: str, act=None) -> dict:
+        room = rooms.get(rid)
+        if not room:
+            raise HTTPException(404, "This practice chat has ended. Start a new one.")
+        with room.lock:
+            try:
+                if act:
+                    act(room)
+            except practice.Full as exc:
+                raise HTTPException(429, str(exc))
+            return room_view(room)
+
+    @app.post("/api/console/practice", dependencies=ops)
+    def practice_start(body: PracticeStart):
+        try:
+            return room_view(rooms.open(body.reason, body.lang, body.name.strip() or "Asha"))
+        except practice.Full as exc:
+            raise HTTPException(429, str(exc))
+
+    @app.get("/api/console/practice/{rid}", dependencies=ops)
+    def practice_read(rid: str):
+        return in_room(rid)
+
+    @app.post("/api/console/practice/{rid}/say", dependencies=ops)
+    def practice_say(rid: str, body: Text):
+        return in_room(rid, lambda room: body.text.strip() and rooms.count_turn() or room.say(body.text.strip()))
+
+    @app.post("/api/console/practice/{rid}/fault", dependencies=ops)
+    def practice_fault(rid: str, body: PracticeFault):
+        return in_room(rid, lambda room: room.tms.set_fault(body.fault, body.status, body.message.strip()))
+
+    @app.post("/api/console/practice/{rid}/retry", dependencies=ops)
+    def practice_retry(rid: str):
+        return in_room(rid, lambda room: room.retry())
 
     @app.get("/api/console/patterns", dependencies=ops)
     def patterns():
