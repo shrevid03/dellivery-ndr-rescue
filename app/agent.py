@@ -25,7 +25,8 @@ OUTCOME = {"reattempt": "reattempt", "address": "address_update", "prepaid": "pr
 MAX_MISSES = 3
 MENU = {"1": "want", "2": "address_bad", "3": "prepaid", "4": "cancel", "5": "human"}
 # What the desk should do first, by why the chat reached them.
-NEXT_STEP = [("change a booked", "Ask the TMS team to move the booking. Do not book a second one."), ("cancel a booked", "Ask the TMS team to cancel the booking first, then mark RTO."),
+NEXT_STEP = [("still saving", "Wait for the TMS to save it, then ask the TMS team to change it. Do not book a second one."),
+             ("change a booked", "Ask the TMS team to move the booking. Do not book a second one."), ("cancel a booked", "Ask the TMS team to cancel the booking first, then mark RTO."),
              ("beyond the 3-day", "Agree a day inside the window, or hold the parcel at the hub."), ("already received", "Check the delivery scan with the courier. It may be delivered but not marked."),
              ("already paid", "Check the payment with the brand before anyone asks this customer for cash."), ("product problem", "Pass to the brand. Promise nothing on refund or exchange."),
              ("asked for a person", "Reply here first. They asked for a person and are waiting."), ("no reply", "Try one phone call, at a different time of day."),
@@ -112,17 +113,18 @@ class Agent:
             conv = self.s.conv(cid)
             ship = self.s.shipment(conv["shipment_id"])
             self.s.add_message(conv, ship, "customer", text)
+            before = self.s.is_opted_out(ship)
             replies = self.decide(conv, ship, text)
+            just_stopped = not before and conv["status"] == "opted_out"
             out = []
             for r in replies:
                 r = r.strip()
-                if r:
-                    self.s.add_message(conv, ship, "agent", r)
+                if r and self.s.add_message(conv, ship, "agent", r, last_word=just_stopped):
                     out.append(r)
             return out
 
     def decide(self, conv: dict, ship: dict, text: str) -> list[str]:
-        if conv["status"] == "opted_out":
+        if conv["status"] == "opted_out" or self.s.is_opted_out(ship):
             return []
         st = conv["state"]
         p = parse(text, clock.now().date(), st.get("ask") if st.get("ask") in ("line1", "landmark", "pincode") else None)
@@ -169,6 +171,9 @@ class Agent:
             st["alt_phone"] = p.phone
         if p.note:
             st["note"] = p.note
+
+        if st.get("jobs"):
+            return self.while_saving(conv, ship, st, p)
 
         if st.get("ask") == "confirm":
             moved = (p.when.day and p.when.day.isoformat() != draft.get("date")) or (p.when.slot and p.when.slot != draft.get("slot"))
@@ -240,6 +245,27 @@ class Agent:
 
         return self.small_talk(conv, ship, st, p, prefix)
 
+    # ------------------------------------------------------------ confirmed, but the TMS has not said yes yet
+
+    def while_saving(self, conv: dict, ship: dict, st: dict, p: Parsed) -> list[str]:
+        """Until the TMS accepts it, nothing is called booked. A change of plan goes to the desk."""
+        lang, jobs = conv["lang"], dict(st["jobs"])
+        saving, plan = t("saving", lang), jobs.get("reattempt") or {}
+        why = ("says already received" if p.received else "says already paid" if p.paid else "product problem" if p.product else
+               "asked for a person" if p.human else "wants to cancel while the TMS is still saving" if p.cancel and "rto" not in jobs else
+               "wants to change the plan while the TMS is still saving" if (
+                   (p.when.day and p.when.day.isoformat() != plan.get("date")) or (p.when.slot and p.when.slot != plan.get("slot")) or p.when.far
+                   or p.address or p.address_bad or (p.prepaid and "prepaid" not in jobs) or ("rto" in jobs and (p.want or p.keep))) else None)
+        if why:
+            if not p.human:  # the old plan no longer holds: only the write already on its way may finish
+                st["jobs"] = st["jobs"][:1]
+            return self.handoff(conv, ship, st, why, before=saving)
+        if p.promise:
+            return [f"{t('no_promise', lang)} {saving}"]
+        if p.info in ("who", "amount", "order"):
+            return [f"{self.answer(ship, lang, p.info)} {saving}"]
+        return [saving]
+
     # ------------------------------------------------------------ after something was already saved
 
     def after_booking(self, conv: dict, ship: dict, st: dict, p: Parsed) -> list[str] | None:
@@ -251,13 +277,14 @@ class Agent:
         paid = self.s.live_write(ship["id"], "prepaid")
         if not (booked or rto or moved or paid) or st.get("ask") == "confirm" and not booked and not rto:
             return None
+        fine = t("saving" if any(w and w["status"] == "pending" for w in (booked, rto, moved, paid)) else "all_set", lang)
         if rto:
             if p.want or p.keep or p.when.day or p.address or p.prepaid:
                 return self.handoff(conv, ship, st, "changed their mind after RTO")
-            return [t("all_set", lang)] if not (p.info or p.off_topic) else None
+            return [fine] if not (p.info or p.off_topic) else None
         if booked:
             d, s = date.fromisoformat(booked["payload"]["date"]), booked["payload"]["slot"]
-            line = t("already_booked", lang, day=day_text(d, lang), slot=slot_text(s, lang))
+            line = t("already_booked", lang, day=day_text(d, lang), slot=slot_text(s, lang)) if booked["status"] == "done" else t("saving", lang)
             new_day, new_slot = p.when.day and p.when.day != d, p.when.slot and p.when.slot != s
             if p.cancel:
                 return self.handoff(conv, ship, st, "wants to cancel a booked re-attempt")
@@ -271,15 +298,15 @@ class Agent:
             if p.when.day or p.when.slot or p.affirm or p.want or p.info == "when":
                 return [line]
             if p.thanks or p.later or p.deny or p.cash:
-                return [t("all_set", lang)]
+                return [fine]
             return None
         if moved and (p.address or p.address_bad):
             if p.address and p.address.line1 and p.address.line1 == moved["payload"]["line1"]:
-                return [t("all_set", lang)]
+                return [fine]
             return self.handoff(conv, ship, st, "wants to change the address again")
         if p.affirm or p.thanks or (p.prepaid and paid) or p.deny:
             if not (p.when.day or p.when.slot):
-                return [t("all_set", lang)]
+                return [fine]
         return None
 
     # ------------------------------------------------------------ gathering
@@ -498,16 +525,26 @@ class Agent:
                 draft.pop("date")
                 return [self.suggest(st, lang, "past_slot", next_day(today, draft["slot"], 1))]
         self.s.event(ship, "customer_confirmed", conv["id"], summary=self.summary(ship, draft, "en"))
+        # The whole plan is stored before the first call. If the app dies part-way, the worker finishes it.
+        plan, was = self.payloads(ship, st), conv["status"]
+        st["jobs"] = [[a, pl] for a, pl in plan]
+        self.s.set_conv(conv, status="saving", state=st)
         out, saved, waiting = [], [], False
-        for action, payload in self.payloads(ship, st):
+        for action, payload in plan:
             result, detail = self.s.write(conv, ship, action, payload)
             if result == "done":
                 saved.append(action)
+                st["jobs"].pop(0)
+                self.s.set_conv(conv, state=st)
                 out.append(self.done_text(ship, action, payload, lang))
             elif result == "pending":
                 waiting = True
                 break
-            elif action == "address" and re.search(r"pin|serviceab", detail, re.I):
+            if result == "done":
+                continue
+            st.pop("jobs", None)
+            self.s.set_conv(conv, status=was)
+            if action == "address" and re.search(r"pin|serviceab", detail, re.I):
                 self.finish(conv, saved)
                 return out + [self.reject_pin(conv, ship, st, payload["pincode"])]
             else:
@@ -516,11 +553,10 @@ class Agent:
                 return out + self.handoff(conv, ship, st, f"TMS did not accept the {action}: {detail}"[:200])
         if waiting:
             st["ask"] = "saving"
-            st["jobs"] = [[a, pl] for a, pl in self.payloads(ship, st) if a not in saved]
             st["draft"] = {}
-            self.s.set_conv(conv, status="saving")
             return out + [t("saving", lang)]
         st["draft"], st["ask"] = {}, None
+        st.pop("jobs", None)
         if saved and "reattempt" not in saved and "rto" not in saved and not self.s.live_write(ship["id"], "reattempt"):
             out.append(t("offer_slot", lang))
         self.finish(conv, saved)
@@ -542,7 +578,7 @@ class Agent:
         with self.s.lock("conv:" + cid):
             conv = self.s.conv(cid)
             ship, st, lang = self.s.shipment(conv["shipment_id"]), conv["state"], conv["lang"]
-            if conv["status"] != "saving":
+            if not st.get("jobs"):
                 return
             saved, out = [], []
             for action, payload in list(st.get("jobs", [])):
@@ -555,11 +591,13 @@ class Agent:
                     saved.append(action)
                     out.append(self.done_text(ship, action, payload, lang))
                 else:
-                    out += self.handoff(conv, ship, st, f"TMS did not accept the {action}: {detail}"[:200])
                     st["jobs"] = []
+                    if conv["status"] != "opted_out":
+                        out += self.handoff(conv, ship, st, f"TMS did not accept the {action}: {detail}"[:200])
                     break
             if not st.get("jobs"):
-                st["ask"] = None
+                st.pop("jobs", None)
+                st["draft"], st["ask"] = {}, None
                 if conv["status"] == "saving":
                     self.finish(conv, saved)
             self.s.set_conv(conv, state=st)
@@ -641,6 +679,12 @@ class Agent:
             return [t("menu", lang).split("\n")[3][3:], *plans[1:]]
         return plans if ask == "when" else []
 
+    @staticmethod
+    def answer(ship: dict, lang: str, info: str) -> str:
+        return {"who": lambda: t("i_who", lang), "amount": lambda: t("i_amount", lang, amount=money(ship)),
+                "order": lambda: t("i_order", lang, brand=ship["brand"], item=ship["item"], amount=money(ship), awb=ship["awb"]),
+                "when": lambda: t("i_when", lang), "why": lambda: t("i_why", lang, remark=ship["remark"] or "-")}[info]()
+
     def small_talk(self, conv: dict, ship: dict, st: dict, p: Parsed, prefix: str) -> list[str]:
         lang, ask = conv["lang"], st.get("ask")
         if conv["status"] == "closed":
@@ -648,10 +692,7 @@ class Agent:
             st["closed"] = False
         q = self.question(conv, ship, st)
         if p.info:
-            answer = {"who": lambda: t("i_who", lang), "amount": lambda: t("i_amount", lang, amount=money(ship)),
-                      "order": lambda: t("i_order", lang, brand=ship["brand"], item=ship["item"], amount=money(ship), awb=ship["awb"]),
-                      "when": lambda: t("i_when", lang), "why": lambda: t("i_why", lang, remark=ship["remark"] or "-")}[p.info]()
-            return [f"{answer}\n\n{q}".strip()]
+            return [f"{self.answer(ship, lang, p.info)}\n\n{q}".strip()]
         if p.later:
             return [t("later_ok", lang)]
         if p.off_topic:
@@ -726,7 +767,7 @@ class Agent:
         with self.s.lock("conv:" + cid):
             conv = self.s.conv(cid)
             status = (conv["state"].get("call") or {}).get("status")
-            if action == "answer" and status == "ringing" and conv["status"] != "opted_out":
+            if action == "answer" and status == "ringing" and not self.s.is_opted_out(self.s.shipment(conv["shipment_id"])):
                 self.set_call(conv, "answered")
                 return self.opener(self.s.shipment(conv["shipment_id"]), conv["lang"])
             if action == "decline" and status == "ringing":

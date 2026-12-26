@@ -30,7 +30,10 @@ class Settings:
 
         self.poll_enabled = _flag("POLL_ENABLED", True)
         self.poll_interval_s = _int("POLL_INTERVAL_S", 300)
+        # Chats we open in total. 40 keeps the public demo readable. A pilot sets 0, which means no total.
         self.auto_contact_limit = _int("AUTO_CONTACT_LIMIT", 40)
+        # Chats waiting on a customer at one time. As they finish, the next failures are contacted.
+        self.max_open_chats = _int("MAX_OPEN_CHATS", 300)
 
         self.reminder_after_min = _int("REMINDER_AFTER_MIN", 45)
         self.handoff_after_min = _int("HANDOFF_AFTER_MIN", 45)

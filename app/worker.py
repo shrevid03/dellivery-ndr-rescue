@@ -35,6 +35,7 @@ class Worker:
 
     def tick(self) -> None:
         self.retry_writes()
+        self.resume_plans()
         self.chase_silence()
 
     def retry_writes(self) -> None:
@@ -43,7 +44,7 @@ class Worker:
             if now - row["updated_at"] < min(300, 10 * 2 ** min(row["tries"], 5)):
                 continue
             conv = self.s.conv(row["conversation_id"]) if row["conversation_id"] else None
-            if conv and conv["status"] == "saving":
+            if conv and conv["state"].get("jobs"):
                 self.agent.finish_saving(conv["id"])
             else:
                 ship = self.s.shipment(row["shipment_id"])
@@ -51,6 +52,13 @@ class Worker:
                     live = self.s.live_write(ship["id"], row["action"])
                     if live and live["status"] == "pending":
                         self.s.send(live, ship, background=True)
+
+    def resume_plans(self) -> None:
+        """A confirmed plan with nothing in flight: the app stopped between two of its writes."""
+        for row in self.s.db.all("SELECT id FROM conversations WHERE status IN ('saving', 'handoff', 'opted_out') AND state LIKE ? AND updated_at < ? AND NOT EXISTS "
+                                 "(SELECT 1 FROM writes w WHERE w.shipment_id = conversations.shipment_id AND w.status = 'pending') LIMIT 20",
+                                 ('%"jobs": [[%', clock.ts() - 60)):
+            self.agent.finish_saving(row["id"])
 
     def quiet_hours(self) -> bool:
         h, a, b = clock.now().hour, settings.quiet_from, settings.quiet_to
@@ -118,7 +126,10 @@ class Worker:
     def contact_new(self, tenant_id: str, at_most: int | None = None) -> None:
         """Newest failures first: they are the ones we can still reach within 30 minutes."""
         started = self.s.db.one("SELECT COUNT(*) AS n FROM conversations WHERE tenant_id = ? AND source = 'live'", (tenant_id,))["n"]
-        room = settings.auto_contact_limit - started
+        waiting = self.s.db.one("SELECT COUNT(*) AS n FROM conversations WHERE tenant_id = ? AND source = 'live' AND status IN ('active', 'saving')", (tenant_id,))["n"]
+        room = settings.max_open_chats - waiting
+        if settings.auto_contact_limit:  # a total, for demos. 0 means no total
+            room = min(room, settings.auto_contact_limit - started)
         if at_most is not None:
             room = min(room, at_most)
         if room <= 0:

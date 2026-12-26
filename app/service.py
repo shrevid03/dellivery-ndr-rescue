@@ -98,6 +98,13 @@ class Service:
             self.db.insert("optouts", {"tenant_id": ship["tenant_id"], "phone_hash": key,
                                        "created_at": clock.ts()}, ignore=True)
         self.set_conv(conv, status="opted_out", outcome="opt_out", resolved_at=clock.ts(), handoff_reason=None)
+        # The same customer may have other parcels, each with its own chat. STOP covers those too.
+        for row in self.db.all("SELECT id, shipment_id FROM conversations WHERE tenant_id = ? AND id <> ? AND status <> 'opted_out' AND shipment_id IN "
+                               "(SELECT id FROM shipments WHERE tenant_id = ? AND phone_hash = ?)",
+                               (ship["tenant_id"], conv["id"], ship["tenant_id"], ship["phone_hash"])) if key == ship["phone_hash"] else []:
+            other = self.conv(row["id"])
+            self.set_conv(other, status="opted_out", outcome=other["outcome"] or "opt_out", resolved_at=other["resolved_at"] or clock.ts(), handoff_reason=None)
+            self.event(self.shipment(row["shipment_id"]), "opted_out_elsewhere", row["id"])
         self.event(ship, "opted_out", conv["id"])
         self.write(conv, ship, "opt_out", {})
 
@@ -126,8 +133,13 @@ class Service:
         row = {k: json.dumps(v, ensure_ascii=False, default=str) if k == "state" else v for k, v in fields.items()}
         self.db.update("conversations", conv["id"], **row, updated_at=clock.ts())
 
-    def add_message(self, conv: dict, ship: dict, sender: str, text: str) -> None:
+    def add_message(self, conv: dict, ship: dict, sender: str, text: str, last_word=False) -> bool:
+        """Every message to a customer goes through here, so this is where an opt-out is enforced.
+        Only the one reply that confirms the opt-out may pass (last_word). Returns False when blocked."""
         now = clock.ts()
+        if sender != "customer" and not last_word and self.is_opted_out(ship):
+            self.event(ship, "message_blocked", conv["id"], sender=sender)
+            return False
         self.db.insert("messages", {"conversation_id": conv["id"], "sender": sender, "text": text, "created_at": now})
         if sender == "customer":
             fields = {"last_in_at": now}
@@ -137,6 +149,7 @@ class Service:
         else:
             self.set_conv(conv, last_out_at=now)
         self.event(ship, f"message_{sender}", conv["id"])
+        return True
 
     def messages(self, cid: str) -> list[dict]:
         return self.db.all("SELECT id, sender, text, created_at FROM messages WHERE conversation_id = ? ORDER BY id", (cid,))

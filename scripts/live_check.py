@@ -3,7 +3,7 @@
   python scripts/live_check.py                       runs the app in this process
   python scripts/live_check.py https://my-app.host   uses a deployed app
 
-Makes its own sandbox tenant, plays customers through the test hooks, then reads each
+Makes its own sandbox tenant (or uses the one in LIVE_CHECK_KEY, for when the sandbox cannot make one), plays customers through the test hooks, then reads each
 shipment back from the TMS. Prints the shape of every TMS response, with values left out.
 """
 import json
@@ -38,7 +38,7 @@ def main() -> int:
         from fastapi.testclient import TestClient
         from app.main import create_app
         web = TestClient(create_app(background=False))
-    key = TMSClient.create_tenant("ndr-live-check")
+    key = os.getenv("LIVE_CHECK_KEY") or TMSClient.create_tenant("ndr-live-check")
     tms = TMSClient(key)
     first = tms.request("GET", "/v1/ndr", params={"status": "open", "page": 1, "per_page": 50})
     print("GET /v1/ndr", json.dumps(shape(first)))

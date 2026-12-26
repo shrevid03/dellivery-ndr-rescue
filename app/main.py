@@ -129,7 +129,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         conv = by_token(token)
         ship = service.shipment(conv["shipment_id"])
         call = (conv["state"].get("call") or {}).get("status")
-        return {"call": call if call in ("ringing", "answered") else None, "brand": ship["brand"], "awb": ship["awb"], "lang": conv["lang"], "closed": conv["status"] == "opted_out",
+        return {"call": call if call in ("ringing", "answered") else None, "brand": ship["brand"], "awb": ship["awb"], "lang": conv["lang"], "closed": service.is_opted_out(ship),
                 "human": conv["mode"] == "human", "quick": agent.quick_replies(conv), "messages": service.messages(conv["id"])}
 
     @app.post("/api/chat/{token}")
@@ -283,7 +283,8 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
                 raise HTTPException(409, "This customer opted out. No more messages can be sent.")
             if conv["mode"] != "human":
                 raise HTTPException(409, "Take over the chat first, so you and the agent do not both reply.")
-            service.add_message(conv, ship, "ops", body.text.strip())
+            if not service.add_message(conv, ship, "ops", body.text.strip()):
+                raise HTTPException(409, "This customer opted out. No more messages can be sent.")
         return {"ok": True}
 
     @app.post("/api/console/conversations/{cid}/action", dependencies=ops)

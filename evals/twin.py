@@ -73,6 +73,7 @@ def run(name: str, seed: int = 11) -> dict:
     agent = Agent(service)
     worker = Worker(agent)
     tenant = service.tenant("twin", "main")
+    settings.max_open_chats = 10 ** 6
     settings.auto_contact_limit, settings.tms_api_key = 10 ** 6, "twin"
 
     queue, tick = [], 0
