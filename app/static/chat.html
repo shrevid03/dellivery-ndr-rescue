@@ -1,36 +1,41 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dellivery chat</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/base.css">
+<title>Dellivery chat</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/base.css?v=4">
 <style>
-body{display:flex;justify-content:center}
-.phone{display:flex;flex-direction:column;width:100%;max-width:520px;height:100dvh;background:var(--shade)}
-header{background:var(--accent);color:var(--accent-ink);padding:12px 16px}
-header b{display:block;font-size:17px}header span{font-size:13px}
-.stream{flex:1;padding:16px}
-.bubble.customer{align-self:flex-end;background:var(--out);border-color:transparent}
-.quick{display:flex;flex-wrap:wrap;gap:8px;padding:10px 10px 0;background:var(--card);border-top:1px solid var(--line)}.quick button{border-color:var(--accent);color:var(--accent);border-radius:20px;min-height:40px;padding:6px 14px}.quick+form{border-top:0}
+body{display:flex;justify-content:center;background:radial-gradient(circle at 12% 20%,#dcefe4,transparent 38%),radial-gradient(circle at 88% 80%,#fbead4,transparent 40%),radial-gradient(circle at 85% 12%,#e5edfb,transparent 34%),var(--bg)}
+.phone{display:flex;flex-direction:column;width:100%;max-width:520px;height:100dvh;background:var(--shade);box-shadow:0 0 60px #1f332e1f;overflow:hidden}
+header{background:linear-gradient(#1c7a5e,#166751);color:#fff;position:relative;flex:none}.who{display:flex;gap:11px;align-items:center;padding:12px 16px 2px}.who .ava{width:46px;flex:none}
+header b{display:block;font-size:18px;line-height:1.25}header .who span{font-size:13px;line-height:1.35;display:block}
+.street{display:block;width:100%;height:62px;overflow:hidden}.street svg{width:100%;min-width:520px;height:78px;display:block;margin-top:-10px}.ride{animation:ride 13s linear infinite}@keyframes ride{from{transform:translateX(-50px)}to{transform:translateX(570px)}}.roadline{animation:road .9s linear infinite}@keyframes road{to{stroke-dashoffset:30}}
+.still-street .ride{animation-play-state:paused}
+.stream{flex:1;padding:16px;scroll-behavior:smooth}
+.bubble.customer{align-self:flex-end;background:var(--out);border-color:transparent;border-bottom-right-radius:5px}.bubble.agent{border-bottom-left-radius:5px}.bubble.ops{background:var(--ops);border-color:transparent;border-bottom-left-radius:5px}
+.quick{display:flex;flex-wrap:wrap;gap:8px;padding:10px 10px 0;background:var(--card);border-top:1px solid var(--line)}.quick button{border-color:var(--accent);color:var(--accent);border-radius:20px;min-height:40px;padding:6px 15px;animation:pop .4s var(--spring) both}.quick button:nth-child(2){animation-delay:.06s}.quick button:nth-child(3){animation-delay:.12s}.quick button:nth-child(4){animation-delay:.18s}.quick button:hover{background:var(--tint)}.quick+form{border-top:0}
 form{display:flex;gap:8px;padding:10px;background:var(--card);border-top:1px solid var(--line)}
-form input{flex:1}
-#call{position:fixed;inset:0;margin:auto;width:100%;max-width:520px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center}
-#call h2{margin:0;font-size:24px}#call p{margin:0;min-height:72px;max-width:40ch;font-size:17px}#call .btns{display:flex;gap:12px}#call button{min-width:120px;min-height:48px}
-#call .end{background:var(--bad);border-color:var(--bad);color:#fff}[hidden]{display:none!important}
+form input{flex:1;border-radius:22px;padding:8px 16px}form button{border-radius:22px;padding:8px 20px}
+#call{position:fixed;inset:0;margin:auto;width:100%;max-width:520px;background:linear-gradient(#e9f3e4,#fbead4);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center;z-index:5}
+#call h2{margin:0;font-size:25px}#call p{margin:0;min-height:72px;max-width:40ch;font-size:17px}#call .btns{display:flex;gap:12px}#call button{min-width:124px;min-height:50px;border-radius:26px}
+#call .end{background:var(--bad);border-color:var(--bad);color:#fff}.caller{width:130px;position:relative;margin-bottom:26px}.caller:before,.caller:after{content:"";position:absolute;inset:-12px;border-radius:50%;border:3px solid #2f8f6b;animation:ringout 1.8s infinite}.caller:after{animation-delay:.9s}@keyframes ringout{from{opacity:.7;transform:scale(.75)}to{opacity:0;transform:scale(1.45)}}
 .note{align-self:center;color:var(--soft);font-size:13px;text-align:center}
+@media(max-height:560px){.street{display:none}.who{padding-bottom:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}.ride{transform:translateX(120px)}}
 </style></head><body>
 <main class="phone">
-<header><b>Dellivery</b><span id="sub">Loading</span></header>
+<header><div class="who"><span class="ava" data-art="pip"></span><div><b>Dellivery</b><span id="sub">Loading</span></div></div><div class="street" data-art="street"></div></header>
 <div class="stream" id="stream" aria-live="polite"></div>
 <div class="quick" id="quick" role="group" aria-label="Quick replies" hidden></div>
 <form id="form"><input id="text" autocomplete="off" maxlength="2000" placeholder="Type a message" aria-label="Message"><button class="main">Send</button></form>
 </main>
-<section id="call" role="dialog" aria-label="Voice call" hidden><h2>Dellivery is calling</h2><p id="said">About your delivery</p>
+<section id="call" role="dialog" aria-label="Voice call" hidden><div class="caller" data-art="pip"></div><h2>Dellivery is calling</h2><p id="said">About your delivery</p>
 <div class="btns"><button id="decline" class="end">Decline</button><button id="answer" class="main">Answer</button></div>
 <small id="hint" style="color:var(--soft)"></small></section>
+<script src="/static/art.js?v=4"></script>
 <script>
 const token=location.pathname.split('/').pop(),stream=document.getElementById('stream'),input=document.getElementById('text'),btn=document.querySelector('form button');
 let shown='',lang='en',inCall=false,ear=null;
 const $=id=>document.getElementById(id),Ear=window.SpeechRecognition||window.webkitSpeechRecognition,VOICE={en:'en-IN',hinglish:'hi-IN',hi:'hi-IN',ta:'ta-IN'};
 function setCall(mode){$('answer').hidden=mode!=='ring';$('decline').textContent=mode==='ring'?'Decline':'Hang up';if(mode==='ring'){$('said').textContent='About your delivery';$('hint').textContent=''}}
-function speak(text){return new Promise(done=>{$('said').textContent=text;if(!window.speechSynthesis)return done();
+function speak(text){return new Promise(end=>{document.body.classList.add('talking');const done=()=>{document.body.classList.remove('talking');end()};$('said').textContent=text;if(!window.speechSynthesis)return done();
   const u=new SpeechSynthesisUtterance(text.replace(/[•"]/g,' ')),want=VOICE[lang];u.lang=want;const v=speechSynthesis.getVoices().find(v=>v.lang.replace('_','-')===want);if(v)u.voice=v;
   const limit=setTimeout(done,3000+text.length*110);u.onend=u.onerror=()=>{clearTimeout(limit);done()};speechSynthesis.cancel();speechSynthesis.speak(u)})}
 function listen(){return new Promise(done=>{ear=new Ear();ear.lang=VOICE[lang];ear.interimResults=false;let heard='';
@@ -53,7 +58,7 @@ async function talk(){
 
 const clock=s=>new Date(s*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
 function note(t){const n=document.createElement('div');n.className='note';n.textContent=t;return n}
-let offered='';
+let offered='',drawn=0;
 function quick(list){const key=list.join('|');if(key===offered)return;offered=key;
   $('quick').hidden=!list.length;$('quick').replaceChildren(...list.map(x=>{const b=document.createElement('button');b.type='button';b.textContent=x;b.onclick=()=>{input.value=x;$('form').requestSubmit()};return b}));
   stream.scrollTop=stream.scrollHeight}
@@ -61,8 +66,8 @@ function draw(d){
   document.getElementById('sub').textContent=`${d.brand} order, ${d.awb}${d.human?'. You are chatting with our team':''}`;
   lang=d.lang;if(d.call==='ringing'&&!inCall){$('call').hidden=false;setCall('ring')}else if(!d.call&&!inCall)$('call').hidden=true;
   quick(d.quick||[]);
-  const key=d.messages.length+'|'+d.closed;if(key===shown)return;shown=key;
-  stream.replaceChildren(...d.messages.map(m=>{const b=document.createElement('div');b.className='bubble '+m.sender;b.textContent=m.text;const t=document.createElement('time');t.textContent=(m.sender==='ops'?'Team, ':'')+clock(m.created_at);b.append(t);return b}));
+  const key=d.messages.length+'|'+d.closed;if(key===shown)return;shown=key;const before=drawn;drawn=d.messages.length;
+  stream.replaceChildren(...d.messages.map((m,i)=>{const b=document.createElement('div');b.className='bubble '+m.sender+(i>=before&&!(m.sender==='customer'&&before)?' new':'');b.textContent=m.text;const t=document.createElement('time');t.textContent=(m.sender==='ops'?'Team, ':'')+clock(m.created_at);b.append(t);return b}));
   if(d.closed)stream.append(note('You have opted out. No more messages will be sent.'));
   stream.scrollTop=stream.scrollHeight;
 }
@@ -70,9 +75,9 @@ async function load(){try{const r=await fetch('/api/chat/'+token);if(!r.ok)throw
 document.getElementById('form').onsubmit=async e=>{
   e.preventDefault();const text=input.value.trim();if(!text||btn.disabled)return;
   input.value='';btn.disabled=true;quick([]);
-  const mine=document.createElement('div');mine.className='bubble customer';mine.textContent=text;const wait=note('Dellivery is typing');stream.append(mine,wait);stream.scrollTop=stream.scrollHeight;
+  const mine=document.createElement('div');mine.className='bubble customer';mine.textContent=text;const wait=document.createElement('div');wait.className='dots';wait.setAttribute('aria-label','Dellivery is typing');wait.innerHTML='<i></i><i></i><i></i>';stream.append(mine,wait);stream.scrollTop=stream.scrollHeight;
   try{const r=await fetch('/api/chat/'+token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});if(!r.ok)throw 0;shown='';draw(await r.json())}
-  catch{wait.textContent='Not sent. Please try again.';mine.remove();input.value=text;load()}
+  catch{wait.replaceWith(note('Not sent. Please try again.'));mine.remove();input.value=text;load()}
   btn.disabled=false;input.focus();
 };
 $('answer').onclick=talk;$('decline').onclick=()=>hangUp(inCall?'end':'decline');

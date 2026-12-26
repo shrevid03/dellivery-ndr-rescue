@@ -4,7 +4,7 @@
 
 An agent that messages customers after a failed delivery, in English, Hinglish, Hindi or Tamil, fixes the problem, and writes the result to the transport system (TMS). The NDR desk watches every chat in a console and can take over.
 
-- **Ops console:** `/`
+- **Ops console, Rescue Studio:** `/`, or `/#tour` to start with the guided tour
 - **Customer chat:** `/chat/{token}`, linked from each shipment in the console
 - **Discovery note:** [docs/discovery.md](docs/discovery.md)
 
@@ -67,7 +67,7 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
-| Unit, API and chat tests | `python -m pytest` | 651 pass, on SQLite and Postgres |
+| Unit, API and chat tests | `python -m pytest` | 655 pass on SQLite. 651 of them also passed on Postgres before the console redesign, which changed no backend code |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |
@@ -96,6 +96,23 @@ It runs the real agent, worker and client against a simulated TMS and simulated 
 
 The rescue rate only reflects how often we assumed customers would answer (`BEHAVIOUR` in `evals/twin.py`). The other rows are what the system does under stress.
 
+## The console, page by page
+
+| Page | What it is for |
+|---|---|
+| **Control tower** | A town with one pin per contacted customer, the results, and where everyone is now |
+| **Rescue inbox** | Every chat, filters, the desk brief, takeover, replies and TMS writes |
+| **Agent playground** | Eight recorded chats played step by step with the reason for each step, or a real chat as the customer |
+| **Impact simulator** | What fewer returns could be worth, from assumptions you can change |
+| **Reliability center** | Live state of the app and the TMS, and how a lost reply does not become a second booking |
+| **Judge's map** | What the client asked for, and where to see each part |
+
+Pip, the parcel, gives a spoken or silent tour of about two minutes. The button at the top right stops all animation, and the app starts still for people whose device asks for less motion.
+
+**Recorded examples.** When there are no live chats, for example while the TMS sandbox is down, the console shows recorded ones and says so on every page. The customers, their messages and the times are made up. The replies, steps and scores come from the real agent, run against the stand-in TMS by `scripts/record_examples.py`. Nothing done to an example reaches the TMS, and live chats take over when they arrive.
+
+There is no build step and no script from another site. The pictures are drawn in `app/static/art.js` and `city.js`. Only the heading font comes from Google Fonts, on the console and not on the customer chat.
+
 ## For the desk
 
 - **Who first:** customers waiting for a person are on top, longest wait first. The desk's other chats go by rescue priority.
@@ -117,9 +134,9 @@ New failures are contacted in order of a score from 0 to 100, and the console sh
 
 The points are our judgement, not learned from data, because the sandbox does not say which parcels were finally delivered. A pilot should replace them with measured weights. The score only sets the order. It never overrides a STOP or quiet hours. It does not use rider capacity or whether the pincode is served, because the TMS has no capacity data and checking every pincode would use up the 30 calls a minute.
 
-### Estimate savings
+### Impact simulator
 
-This console button works out fewer returns × cost of a return from four numbers you can change. It starts at 2,000 shipments, 31% returned today, 24% hoped for and ₹175 a return, which gives 140 fewer returns and ₹24,500. **These are assumptions, not results.** The figure is gross: it leaves out messages, hosting and desk time.
+This console page works out fewer returns × cost of a return from four numbers you can change. It starts at 2,000 shipments, 31% returned today, 24% hoped for and ₹175 a return, which gives 140 fewer returns and ₹24,500. **These are assumptions, not results.** The figure is gross: it leaves out messages, hosting and desk time.
 
 ## Safety
 

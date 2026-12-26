@@ -1,15 +1,39 @@
-:root{--bg:#f3f5f4;--card:#fff;--ink:#16211d;--soft:#5b6a64;--line:#dbe2df;--accent:#0b6b4f;--accent-ink:#fff;--tint:#e3f1ec;--warn:#9a4d00;--warn-bg:#fdf0df;--bad:#a32020;--bad-bg:#fbe9e8;--out:#d8f3e3;--ops:#dfe9fb;--shade:#eef2f0}
-@media (prefers-color-scheme:dark){:root{--bg:#101614;--card:#18211e;--ink:#e6edea;--soft:#9aaaa3;--line:#2b3834;--accent:#4fc79d;--accent-ink:#0b1713;--tint:#1c332b;--warn:#f0b26b;--warn-bg:#35281a;--bad:#f19a94;--bad-bg:#3a201f;--out:#1d4434;--ops:#24344f;--shade:#1f2a26}}
+/* Shared by the console and the customer chat: warm ivory, sage, pastel blue, lavender, apricot. */
+:root{color-scheme:light;--bg:#f7f5ee;--card:#fffefb;--ink:#1f332e;--soft:#5d6f67;--line:#e4e5d9;--accent:#166751;--accent-ink:#fff;--tint:#dcefe4;--warn:#8f4f0c;--warn-bg:#fbead4;--bad:#a13f38;--bad-bg:#f8e2df;--out:#dff1e6;--ops:#e3ebfc;--shade:#f1f1e8;
+--blue:#5b83d6;--pale:#e5edfb;--blue-ink:#365da8;--lilac:#ece6f8;--purple:#a06cc8;--purple-ink:#6c469f;--apricot:#d98a2b;--green:#2f8f6b;--red:#c4554d;
+--round:"Baloo 2","Baloo Da 2",ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--spring:cubic-bezier(.3,1.5,.5,1);--glide:cubic-bezier(.22,.8,.26,1);--lift:0 1px 2px #1f332e0a,0 8px 26px #1f332e0d}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari","Noto Sans Tamil",sans-serif;background:var(--bg);color:var(--ink)}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari","Noto Sans Tamil",sans-serif;background:var(--bg);color:var(--ink)}
 button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;min-height:38px}
-button:hover{border-color:var(--accent)}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;min-height:40px;transition:transform .18s var(--spring),background .2s,border-color .2s,box-shadow .2s}
+button:hover:not(:disabled){border-color:#93bda9}
+button:active:not(:disabled){transform:scale(.96)}
 button:disabled{opacity:.5;cursor:default}
-button.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
-input,select,textarea{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;min-height:38px;width:100%}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.bubble{max-width:78%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);align-self:flex-start}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600;box-shadow:0 4px 12px #1667512e}
+button.main:hover:not(:disabled){background:#0f5a45}
+input,select,textarea{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;min-height:40px;width:100%}
+:focus-visible{outline:3px solid #6fb596;outline-offset:2px}
+.bubble{max-width:80%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);align-self:flex-start}
 .bubble time{display:block;font-size:12px;color:var(--soft);margin-top:3px}
-.stream{display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.bubble.new{animation:pop .42s var(--spring) both}
+.stream{display:flex;flex-direction:column;gap:9px;overflow-y:auto;background-color:#f3f4ea;background-image:radial-gradient(#dfe5d4 1px,transparent 1.2px);background-size:18px 18px}
+.dots{display:inline-flex;gap:5px;padding:14px 15px;align-self:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.dots i{width:7px;height:7px;border-radius:50%;background:#7fae98;animation:hop 1s infinite}.dots i:nth-child(2){animation-delay:.14s}.dots i:nth-child(3){animation-delay:.28s}
+[hidden]{display:none!important}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.92)}}
+@keyframes hop{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-6px);opacity:1}}
+/* Pip, the parcel */
+.pip{overflow:visible;display:block}
+.pip .bod{animation:pipbob 2.6s ease-in-out infinite;transform-origin:70px 130px}
+.pip .arm{animation:pipwave 2.6s ease-in-out infinite;transform-origin:112px 92px}
+.pip .eye{animation:blink 4.4s infinite;transform-box:fill-box;transform-origin:center}
+.pip .talk{opacity:0}
+.talking .pip .smile{opacity:0}.talking .pip .talk{opacity:1;animation:talk .28s infinite alternate;transform-box:fill-box;transform-origin:center}
+.pip .shade{animation:pipshade 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pipbob{0%,100%{transform:none}50%{transform:translateY(-6px) scale(1.01,1.02)}}
+@keyframes pipshade{50%{transform:scaleX(.82)}}
+@keyframes pipwave{0%,55%,100%{transform:none}65%,85%{transform:rotate(-22deg)}75%{transform:rotate(12deg)}}
+@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.08)}}
+@keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+.still *,.still *::before,.still *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
