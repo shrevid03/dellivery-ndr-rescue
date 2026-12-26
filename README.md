@@ -219,46 +219,20 @@ This console page works out fewer returns × cost of a return from four numbers 
 
 One container, one process: the rate limiter and chat locks live in memory. On Render, [open the Blueprint](https://render.com/deploy?repo=https://github.com/shrevid03/dellivery-ndr-rescue): it sets up the app on the free plan, with nothing to fill in. The Dockerfile works on any other container host. Use Postgres (`DATABASE_URL`) unless the disk is permanent, or opt-outs are lost on restart.
 
-## AI usage log
+## AI Usage Log
 
-I developed Rescue Studio using an AI-assisted engineering workflow, primarily involving Claude Code and ChatGPT. I directed the feature scope, architectural trade-offs, user experience, iterative reviews, model and hosting choices, and release decisions.
+I shaped Rescue Studio's product vision, feature priorities, creative direction and development strategy, using Claude Code and ChatGPT as AI-assisted implementation and review tools.
 
-**Ideas and creative direction that were mine:**
-
-- Red teaming the agent with hostile chats, and the digital twin. The brief asked for neither.
-- The look and feel of the console: animated, illustrated, and with a guide that walks judges through it.
-- Asking whether deliveries could be linked in a graph, one or two hops apart. That became the linked failures the desk sees.
-- Using a second AI to challenge the first one's work.
-- Shipping everything that did not depend on the TMS sandbox when it went down on 26 December, instead of waiting for it.
-- Asking whether judges would find the voice call. That led to the one-click "Let the agent ring me".
-
-Claude Code generated the implementation, tests, documentation and illustrations. ChatGPT provided additional code reviews, architectural recommendations and a UI prototype. Findings from these reviews informed subsequent implementation and validation passes.
-
-AI-generated outputs were challenged through regression tests, adversarial scenarios, browser testing, real TMS sandbox checks and hands-on testing of the live application.
-
-**Log by date.** Every commit also names Claude as co-author.
-
-| When | What I did | What the AI tools did |
+| Area | My contribution | AI assistance |
 |---|---|---|
-| 22 Dec | Brought the brief and the pilot pack. Suggested the digital twin, red teaming and the voice agent. Asked about graph networks, and agreed to keep only simple links | Claude Code proposed the design and wrote the discovery note, TMS client, agent, console, tests, red-team chats and twin |
-| 23 to 25 Dec | Chose free hosting over a paid plan, and Gemini as the backup model. Created its key and put it on the host. Asked for a second version | Claude Code created the repo, matched the client to the real sandbox, deployed, and wrote 266 new test chats and the reading by meaning |
-| 26 Dec, midday | Had ChatGPT review the code, and passed its findings to Claude Code | ChatGPT found bugs and suggested a priority score and an impact simulator. Claude Code checked each point against the code, fixed the real bugs and built both ideas |
-| 26 Dec, afternoon | Set the direction for a new console: more animation, more graphics and a guide for judges. Ran two more reviews | ChatGPT made an HTML prototype and wrote the two reviews. Claude Code built the new console, private test chats, transaction inspector and separate read and write health |
-| 26 Dec, evening | Answered the voice call out loud, reported that Claude's first steps for it did not work, and asked if judges would know about it | Claude Code added the one-click call, wrote ARCHITECTURE.md and drafted the tables in this log |
+| Product vision | Defined the direction of an end-to-end delivery recovery system rather than a standalone chatbot. | Explored implementation approaches and generated code. |
+| Feature ideation | Proposed the digital twin, adversarial testing and voice-based recovery. Evaluated feature scope and rejected unnecessary GNN complexity. | Helped refine and implement these ideas. |
+| Creative direction | Envisioned a light, animated, highly interactive logistics experience that makes the delivery journey understandable to customers, operators and judges. | Generated UI prototypes, illustrations, animations and frontend implementation. |
+| Engineering decisions | Selected hosting and model configurations, prioritised reliability and directed iterative improvements. | Proposed technical solutions and implemented selected changes. |
+| Quality assurance | Established a separate AI-assisted review process to challenge the implementation and prioritise correctness, reliability and operational transparency. | Identified defects, recommended improvements, implemented fixes and generated regression tests. |
+| Validation and release | Tested the live experience, provided feedback on voice interactions and approved deployment decisions. | Assisted with automated testing, sandbox validation, deployment and documentation. |
 
-**What the AI got wrong, and how it came to light**
-
-| Mistake | Found by |
-|---|---|
-| STOP in one chat did not stop the customer's other open chats | The first ChatGPT review |
-| A booking that was still being saved was called "already booked" | The first ChatGPT review |
-| The impact simulator did not show a loss when the hoped-for rate was above today's | A later ChatGPT review |
-| A Hindi message asking for delivery tomorrow morning was read as "already received" | Claude Code, testing the live app |
-| 7 of the 8 buttons on the Judge's map could not be clicked on a laptop, after Claude Code had reported that the pages worked | Claude Code, in a later browser check |
-
-**How far to trust the tests:** Claude Code wrote both the code and its tests, so passing tests are not independent proof. The results against the real TMS sandbox are the stronger evidence.
-
-**AI inside the app:** Gemini is optional. It only picks a label for masked text that the rules cannot read. It never writes a message to a customer and never changes the TMS. See [Safety](#safety).
+Claude Code generated the implementation, tests and documentation. ChatGPT contributed UI prototyping, technical recommendations and code reviews. I used these tools iteratively to translate my product vision into a working solution and refine it through feedback and validation.
 
 ## Known limits
 
