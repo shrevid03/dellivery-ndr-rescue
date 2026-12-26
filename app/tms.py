@@ -47,19 +47,23 @@ class TMSUnavailable(TMSError):
 
 
 class TMSBusy(TMSUnavailable):
-    """Our own rate limit held the call back, so this says nothing about the TMS."""
+    """The rate limit used up the time, so this does not say if the TMS works."""
 
 
 class Health:
-    """What the last real reads and writes met. Reads can work while writes fail, so they are kept apart."""
+    """What the last real calls met. Reads can work while writes fail, so they are kept apart.
+
+    Only a change to a shipment counts as a write. The calls that set the app up in the TMS (a sandbox tenant,
+    a webhook) are kept as "setup", or a restart would show writes as working before anything was booked.
+    """
 
     FRESH_S = 1800
 
     def __init__(self):
-        self.seen = {k: {"last_ok": None, "last_error": None, "error": None} for k in ("reads", "writes")}
+        self.seen = {k: {"last_ok": None, "last_error": None, "error": None} for k in ("reads", "writes", "setup")}
 
-    def note(self, method: str, error: str | None = None) -> None:
-        row = self.seen["reads" if method == "GET" else "writes"]
+    def note(self, method: str, path: str, error: str | None = None) -> None:
+        row = self.seen["reads" if method == "GET" else "writes" if path.startswith("/v1/shipments/") else "setup"]
         row.update({"last_ok": clock.ts()} if error is None else {"last_error": clock.ts(), "error": error})
 
     def report(self) -> dict:
@@ -114,7 +118,7 @@ def limiter_for(key: str) -> RateLimiter:
 class TMSClient:
     def __init__(self, api_key: str, base_url: str | None = None, transport=None, sleep=time.sleep,
                  monotonic=time.monotonic, limiter: RateLimiter | None = None, health: Health | None = None):
-        self.key, self.health = api_key, health or Health()
+        self.key, self.health, self.own_key = api_key, health or Health(), True
         self.sleep, self.monotonic = sleep, monotonic
         self.limiter = limiter or limiter_for(api_key)
         self.http = httpx.Client(
@@ -129,15 +133,18 @@ class TMSClient:
     def request(self, method: str, path: str, **kw):
         try:
             data = self._request(method, path, **kw)
-        except TMSRejected:
-            self.health.note(method)  # a clear no is still an answer
+        except TMSRejected as exc:
+            if exc.status not in (401, 403):
+                self.health.note(method, path)  # a clear no is still an answer
+            elif self.own_key:  # someone else's wrong key says nothing about ours
+                self.health.note(method, path, f"{exc.status}, the TMS refused our key")
             raise
         except TMSBusy:
             raise
         except TMSUnavailable as exc:
-            self.health.note(method, str(exc))
+            self.health.note(method, path, str(exc))
             raise
-        self.health.note(method)
+        self.health.note(method, path)
         return data
 
     def _request(self, method: str, path: str, *, body=None, params=None, idem_key=None,

@@ -44,9 +44,9 @@ class Service:
     def client(self, tenant_id: str) -> TMSClient:
         with self._guard:
             if tenant_id not in self._clients:
-                row = self.db.one("SELECT api_key FROM tenants WHERE id = ?", (tenant_id,))
+                row = self.db.one("SELECT api_key, kind FROM tenants WHERE id = ?", (tenant_id,))
                 self._clients[tenant_id] = self.client_factory(row["api_key"])
-                self._clients[tenant_id].health = self.health
+                self._clients[tenant_id].health, self._clients[tenant_id].own_key = self.health, row["kind"] == "main"
             return self._clients[tenant_id]
 
     def event(self, ship: dict, kind: str, conv_id: str | None = None, **detail) -> None:

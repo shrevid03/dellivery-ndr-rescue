@@ -67,8 +67,8 @@ The second call returns after the TMS write has finished. If the TMS gives no cl
 
 | Check | Command | Result (local stand-in TMS unless it says otherwise) |
 |---|---|---|
-| Unit, API and chat tests | `python -m pytest` | 867 pass on SQLite. An earlier 651 of them also passed on Postgres |
-| Browser tests: the tour, town pins, sources, takeover, a recorded scenario, the simulator, health, the inspector, practice chats, phone layout | `pip install -r requirements-browser.txt && playwright install chromium && python -m pytest browser_tests` | 20 pass in Chrome |
+| Unit, API and chat tests | `python -m pytest` | 870 pass on SQLite. An earlier 651 of them also passed on Postgres |
+| Browser tests: the tour, town pins, sources, takeover, a recorded scenario, the simulator, health, the inspector, practice chats, phone layout | `pip install -r requirements-browser.txt && playwright install chromium && python -m pytest browser_tests` | 22 pass in Chrome |
 | 300 sample conversations | `python -m evals.run_eval <file>` | 300 right, also with faults on |
 | 120 harder chats | `python -m evals.run_eval evals/hard_cases.jsonl` | 120 right |
 | 54 red-team chats | `python -m evals.run_eval evals/red_team.jsonl` | 54 right |
@@ -114,7 +114,7 @@ The rescue rate only reflects how often we assumed customers would answer (`BEHA
 
 **Practice chats.** Each one gets its own in-memory database and its own stand-in TMS (`app/practice.py`). It holds no TMS key, makes no network call to the TMS, and does not count in any number on the console. The faults on offer are failed writes, a full outage, a saved write whose reply is lost, and an answer of your own. A chat ends after 40 messages, after half an hour of silence, or on a restart. A reply that the rules cannot read still goes to the model, if one is set up, so all practice chats together share a limit.
 
-**TMS health.** Reads and writes are judged by the last real calls, so reads can show as working while writes fail. Nothing tried since the app started shows as "Not tried yet", and a last success more than 30 minutes ago as "No recent calls". Neither counts as healthy. `/healthz` returns the same under `tms`.
+**TMS health.** Reads and writes are judged by the last real calls, so reads can show as working while writes fail. Only a change to a shipment counts as a write, so setting the app up after a restart does not make writes look healthy. Nothing tried since the app started shows as "Not tried yet", and a last success more than 30 minutes ago as "No recent calls". Neither counts as healthy. `/healthz` returns the same under `tms`.
 
 There is no build step and no script from another site. The pictures are drawn in code, in `art.js`, `city.js`, `story.js` and `shows.js`, and the sounds in `sound.js`, under `app/static`. Only the heading font comes from Google Fonts, on the console and not on the customer chat.
 

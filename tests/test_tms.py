@@ -130,7 +130,7 @@ def test_reads_and_writes_have_separate_health():
     tms = MockTMS()
     tms.add("A")
     client = tms.client_factory("k")
-    assert {k: v["state"] for k, v in client.health.report().items()} == {"reads": "unknown", "writes": "unknown"}
+    assert {k: v["state"] for k, v in client.health.report().items()} == {"reads": "unknown", "writes": "unknown", "setup": "unknown"}
     ok = tms.handle
     client.http = httpx.Client(base_url="http://tms", transport=httpx.MockTransport(lambda r: httpx.Response(500) if r.method == "POST" else ok(r)))
     client.shipment("A")
@@ -155,3 +155,32 @@ def test_our_own_rate_limit_is_not_a_tms_failure():
     with pytest.raises(TMSUnavailable):
         client.shipment("A")
     assert client.health.report()["reads"]["state"] == "unknown"
+
+
+def test_setting_the_app_up_does_not_make_writes_look_healthy():
+    """After every restart the app makes a tenant and a webhook. Neither shows that a booking works."""
+    tms = MockTMS()
+    client = tms.client_factory("k")
+    client.http = httpx.Client(base_url="http://tms", transport=httpx.MockTransport(lambda r: httpx.Response(201, json={})))
+    client.register_webhook("https://app/hook")
+    states = {k: v["state"] for k, v in client.health.report().items()}
+    assert states == {"reads": "unknown", "writes": "unknown", "setup": "ok"}
+    client.http = httpx.Client(base_url="http://tms", transport=httpx.MockTransport(lambda r: httpx.Response(500)))
+    with pytest.raises(TMSUnavailable):
+        client.register_webhook("https://app/hook")
+    assert client.health.report()["setup"]["state"] == "failing"
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_our_own_refused_key_is_a_failure_but_a_visitors_is_not(status):
+    from app.db import DB
+    from app.service import Service
+    tms = MockTMS()
+    s = Service(DB("sqlite:///:memory:"), tms.client_factory)
+    refuse = httpx.Client(base_url="http://tms", transport=httpx.MockTransport(lambda r: httpx.Response(status, json={"error": "bad key"})))
+    for kind, state in (("eval", "unknown"), ("main", "failing")):
+        client = s.client(s.tenant(kind + "-key", kind)["id"])
+        client.http = refuse
+        with pytest.raises(TMSRejected):
+            client.shipment("A")
+        assert s.health.report()["reads"]["state"] == state, kind

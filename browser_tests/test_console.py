@@ -113,12 +113,36 @@ def test_reads_and_writes_show_their_own_health(visit, site):
     card = lambda name: page.locator("#health .card", has_text=name)  # noqa: E731
     expect(page.locator("#health .card")).to_have_count(5)
     expect(card("TMS writes")).to_contain_text("Working")
-    site.s.health.note("GET")
-    site.s.health.note("POST", "gave up after 10 attempts, last: 500")
+    site.s.health.note("GET", "/v1/ndr")
+    site.s.health.note("POST", "/v1/shipments/A/reattempt", "gave up after 10 attempts, last: 500")
     page.reload()
     expect(card("TMS reads")).to_contain_text("Working")
     expect(card("TMS writes")).to_contain_text("Failing")
     expect(page.locator("#br-text")).to_contain_text("Writes are failing, though reads are not")
+
+
+def test_a_restart_does_not_claim_that_writes_work(visit, site):
+    site.s.health.__init__()
+    site.s.health.note("GET", "/v1/ndr")
+    site.s.health.note("POST", "/v1/webhooks")
+    page = visit("#trust")
+    writes = page.locator("#health .card", has_text="TMS writes")
+    expect(writes).to_contain_text("Not tried yet")
+    site.s.health.note("POST", "/v1/sandbox/tenants", "gave up after 9 attempts, last: 500")
+    page.reload()
+    expect(writes).to_contain_text("Set-up failing")
+    expect(page.locator("#br-text")).to_contain_text("Writes are failing")
+
+
+def test_every_pair_of_rates_agrees_with_itself(visit):
+    """The two rows, the result and the bars must tell one story at every slider position, half percents included."""
+    page = visit("#impact")
+    wrong = page.evaluate("""() => { const $ = i => document.getElementById(i), num = t => Number(t.replace(/[^0-9]/g, '')), bad = []; $('s_n').value = 500; $('s_cost').value = 105;
+      for (let a = 0; a <= 120; a++) for (let b = 0; b <= 120; b++) { $('s_now').value = a / 2; $('s_goal').value = b / 2; $('s_goal').oninput();
+        const [x, y] = ['now', 'goal'].map(k => num($('ct-' + k).textContent.split(' returns')[0])), total = $('simout').querySelector('strong').textContent, top = Math.max(a, b);
+        const fine = num(total) === Math.abs(x - y) * 105 && total.startsWith('−') === b > a && Math.abs(parseFloat($('cb-now').style.width) - (top ? 100 * a / top : 0)) < .01 && Math.abs(parseFloat($('cb-goal').style.width) - (top ? 100 * b / top : 0)) < .01;
+        if (!fine) bad.push([a / 2, b / 2]); } return bad; }""")
+    assert wrong == []
 
 
 def test_the_inspector_shows_one_write_and_checks_it(visit, site):

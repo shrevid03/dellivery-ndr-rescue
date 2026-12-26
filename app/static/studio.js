@@ -76,24 +76,26 @@ function simulate() {
   window.drawLanes?.(now, goal); const worse = goal > now, low = Math.round(Math.min(now, goal)), gap = Math.round(Math.max(now, goal)) - low, cells = $('hundred').children, [colour, words] = worse ? ['#7d2f2a', 'more would come back'] : ['#2f8f6b', 'returns avoided'];
   for (let i = 0; i < 100; i++) { cells[i].className = i < low ? 'back' : i < low + gap ? (worse ? 'more' : 'saved') : ''; cells[i].style.transitionDelay = (i % 20) * 12 + 'ms'; }
   $('hundredkey').replaceChildren(...[['#c4554d', `${low} ${worse ? 'come back today' : 'still come back'}`], [colour, `${gap} ${words}`], ['#e3d3b6', `${100 - low - gap} not returned`]].map(([c, t]) => { const i = el('i'); i.style.background = c; return el('li', {}, i, t); }));
-  const top = Math.max(now, goal), change = Math.round(n * Math.abs(now - goal) / 100);
-  for (const [k, rate] of [['now', now], ['goal', goal]]) { const c = Math.round(n * rate / 100); $('cb-' + k).style.width = (top ? 100 * rate / top : 0) + '%'; $('ct-' + k).textContent = `${inr(c)} returns, ₹${inr(c * cost)}`; }
+  const top = Math.max(now, goal), count = r => Math.round(n * r / 100), change = Math.abs(count(now) - count(goal));
+  for (const [k, rate] of [['now', now], ['goal', goal]]) { const c = count(rate); $('cb-' + k).style.width = (top ? 100 * rate / top : 0) + '%'; $('ct-' + k).textContent = `${inr(c)} returns, ₹${inr(c * cost)}`; }
   $('simout').classList.toggle('loss', worse);
   if (!change) return $('simout').replaceChildren(el('strong', { textContent: '₹0' }), el('b', { textContent: 'no change, because both rates give the same number of returns' }));
-  const [hi, lo] = worse ? [goal, now] : [now, goal];
-  $('simout').replaceChildren(el('strong', { textContent: `${worse ? '−' : ''}₹${inr(change * cost)}` }), el('b', { textContent: worse ? `a loss, from ${inr(change)} more returns than today` : `gross savings from ${inr(change)} fewer returns` }), el('br'), el('small', { textContent: `${inr(n)} × (${hi}% − ${lo}%) = ${inr(change)}, then × ₹${inr(cost)}` }));
+  const [hi, lo] = worse ? ['hoped for', 'today'] : ['today', 'hoped for'];
+  $('simout').replaceChildren(el('strong', { textContent: `${worse ? '−' : ''}₹${inr(change * cost)}` }), el('b', { textContent: worse ? `a loss, from ${inr(change)} more returns than today` : `gross savings from ${inr(change)} fewer returns` }), el('br'), el('small', { textContent: `${inr(count(top))} ${hi} − ${inr(count(Math.min(now, goal)))} ${lo} = ${inr(change)}, then × ₹${inr(cost)}` }));
 }
 for (const k of ['s_n', 's_cost', 's_now', 's_goal']) $(k).oninput = simulate;
 onPage.impact = simulate; simulate();
 
 // ---- reliability center
 
+// A failed set-up call is bad news for writes. One that works does not prove that bookings do.
+const setupBad = T => T?.setup.state === 'failing' && (T.writes.last_ok || 0) < T.setup.last_error && T.writes.state !== 'failing';
 onPage.trust = async () => {
-  let h = null, m = null; try { [h, m] = await Promise.all([fetch('/healthz').then(r => r.json()), live('metrics')]); } catch { /* shown as not answering */ }
+  let h = null, m = null; [h, m] = await Promise.all([fetch('/healthz').then(r => r.ok ? r.json() : null).catch(() => null), live('metrics').catch(() => null)]); // null is shown as not answering
   window.drawBridge?.(h, m); const ok = ['#dcefe4', '#0f5a45'], warn = ['#fbead4', '#8f4f0c'], info = ['#e5edfb', '#365da8'], ai = !!h?.model && h.model !== 'none', model = ({ gemini: 'Gemini', anthropic: 'Claude', openai: 'OpenAI' })[h?.model] || h?.model;
   const T = h?.tms, waits = m?.pending_writes || 0, look = { ok: ['Working', ok], failing: ['Failing', warn], stale: ['No recent calls', info], unknown: ['Not tried yet', info] };
-  const side = (icon, name, r, what) => { const [word, paint] = r ? look[r.state] : ['–', warn]; return [icon, name, word, !r ? 'The app did not answer' : r.state === 'failing' ? `Failed ${when(r.last_error)}: ${r.error}.${r.last_ok ? ` Last worked ${when(r.last_ok)}` : ''}` : r.state === 'unknown' ? `No ${what} since the app started, so this is not known` : `Last ${what} answered ${when(r.last_ok)}`, paint, r?.state === 'ok']; };
-  const cards = [['tower', 'App', h ? 'Answering' : 'Not answering', 'This page asked it just now', h ? ok : warn, 1], side('map', 'TMS reads', T?.reads, 'read'), side('trust', 'TMS writes', T?.writes, 'write'),
+  const side = (icon, name, r, what) => { const [word, paint] = r ? look[r.state] : ['–', warn]; return [icon, name, word, !r ? 'The app did not answer' : r.state === 'failing' ? `Failed ${when(r.last_error)}: ${r.error}.${r.last_ok ? ` Last worked ${when(r.last_ok)}` : ''}` : r.state === 'unknown' ? (what === 'write' ? 'No booking or other change since the app started, so this is not known' : 'No read since the app started, so this is not known') : `Last ${what} answered ${when(r.last_ok)}`, paint, r?.state === 'ok']; };
+  const cards = [['tower', 'App', h ? 'Answering' : 'Not answering', 'This page asked it just now', h ? ok : warn, 1], side('map', 'TMS reads', T?.reads, 'read'), setupBad(T) ? ['trust', 'TMS writes', 'Set-up failing', `${when(T.setup.last_error)}: ${T.setup.error}. The app could not set itself up in the TMS, and no booking has been tried since`, warn] : side('trust', 'TMS writes', T?.writes, 'write'),
     ['wait', 'Retry queue', !m ? '–' : waits ? `${inr(waits)} waiting` : 'Empty', !m ? 'The app did not answer' : waits ? 'Stored here and sent again until the TMS confirms' : 'No write is waiting for the TMS', waits || !m ? warn : ok], ['user', 'Reading replies', h ? 'Rules first' : '–', !h ? 'The app did not answer' : ai ? `AI backup on: ${model}. Last call: ${h.model_last_call}` : 'AI backup not set up on this server. The agent works fully without it', info]];
   drawLadder(h, ai, model);
   const key = JSON.stringify(cards); if ($('health').dataset.k === key) return; $('health').dataset.k = key;
@@ -105,7 +107,7 @@ function drawLadder(h, ai, model) {
     ['user', '#ece6f8', '#6c469f', 'AI model, if needed', 'Sees masked text only, and can only pick a label from a fixed list.', !h ? 'Not known' : ai ? `On: ${model}` : 'Off on this server', ai ? 'live' : 'sim'], ['wait', '#fbead4', '#8f4f0c', 'Ask again', 'Still unsure? The customer gets a numbered menu, then a person.', 'Always on', 'live']]
     .map(([icon, bg, ink, name, text, state, cls]) => { const i = art(Art.icon[icon]); i.style.cssText = `background:${bg};color:${ink}`; return el('li', {}, i, el('b', { textContent: name }), el('p', { textContent: text }), el('span', { className: 'src ' + cls, textContent: state })); }));
 }
-$('checks').replaceChildren(...[['Unit, API and chat tests', '867 pass'], ['Browser tests of the main paths, in Chrome', '20 pass'], ['Sample conversations from the challenge, 300', '300 right'], ['Harder chats written for this project, 120', '120 right'], ['Red-team chats, 54', '54 right'], ['Unusual wording, scored before looking at the failures, 62', '61 right'], ['Sentences that only look like a stop or a cancel, 86', 'None misread'], ['The hosted TMS sandbox, on 25 Dec 2026', '16 of 16']].map(([a, b]) => el('div', {}, art(Art.icon.check), el('span', { textContent: a }), el('b', { textContent: b }))));
+$('checks').replaceChildren(...[['Unit, API and chat tests', '870 pass'], ['Browser tests of the main paths, in Chrome', '22 pass'], ['Sample conversations from the challenge, 300', '300 right'], ['Harder chats written for this project, 120', '120 right'], ['Red-team chats, 54', '54 right'], ['Unusual wording, scored before looking at the failures, 62', '61 right'], ['Sentences that only look like a stop or a cancel, 86', 'None misread'], ['The hosted TMS sandbox, on 25 Dec 2026', '16 of 16']].map(([a, b]) => el('div', {}, art(Art.icon.check), el('span', { textContent: a }), el('b', { textContent: b }))));
 $('twin').replaceChildren(...[['', 'Normal', '40% of replies lost', '2-hour outage', '400 failures in an hour'], ['Double bookings', '0', '0', '0', '0'], ['Contacted within 30 min', '100%', '100%', '88%', '100%'], ['Slowest reply to a customer', '2 s', '39 s', '40 s', '2 s']].map((r, i) => el('tr', {}, r.map(x => el(i ? 'td' : 'th', { textContent: x })))));
 (function lost() {
   const small = innerWidth <= 720, W = small ? 470 : 760, L = small ? 4 : 36, R = W - L - 150, f = small ? 19 : 14, half = small ? 46 : 78, from = L + 156 + half, to = R - 6 - half;
